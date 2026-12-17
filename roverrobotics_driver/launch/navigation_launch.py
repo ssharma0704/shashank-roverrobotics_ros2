@@ -60,7 +60,7 @@ def generate_launch_description():
         DeclareLaunchArgument('log_level', default_value='info', description='RCUTILS log level'),
         DeclareLaunchArgument('autostart', default_value='true', description='Autostart lifecycle nodes'),
         DeclareLaunchArgument('use_composition', default_value='False', description='Use component container for Nav2'),
-        DeclareLaunchArgument('slam', default_value='False',description='False: localization with slam_toolbox (no YAML)'),
+        DeclareLaunchArgument('slam', default_value='False',description='True: map with slam_toolbox. False: localize in map_file_name'),
         DeclareLaunchArgument('params_file',
                               default_value=os.path.join(rover_dir, 'config', 'nav2_params.yaml'),
                               description='Nav2 parameters YAML'),
@@ -123,8 +123,17 @@ def generate_launch_description():
         ],
     )
 
-    slam_localization_lifecycle = Node(
-        condition=UnlessCondition(slam),
+    # --- Mapping (slam:=true). Not slam_launch.py, which would start a second EKF
+    slam_mapping_node = Node(
+        condition=IfCondition(slam),
+        package='slam_toolbox',
+        executable='async_slam_toolbox_node',
+        name='slam_toolbox',
+        output='screen',
+        parameters=[slam_params_file, {'use_sim_time': use_sim_time}],
+    )
+
+    slam_lifecycle = Node(
         package='nav2_lifecycle_manager',
         executable='lifecycle_manager',
         name='lifecycle_manager_slam',
@@ -176,7 +185,8 @@ def generate_launch_description():
     # Nodes / includes
     ld.add_action(robot_localizer_launch)
     ld.add_action(slam_localization_node)       # only if slam:=false
-    ld.add_action(slam_localization_lifecycle)  # only if slam:=false
+    ld.add_action(slam_mapping_node)            # only if slam:=true
+    ld.add_action(slam_lifecycle)
     ld.add_action(bringup_group)
 
     return ld

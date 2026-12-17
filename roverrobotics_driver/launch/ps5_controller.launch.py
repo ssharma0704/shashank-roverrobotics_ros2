@@ -52,7 +52,8 @@ def generate_launch_description():
         package='joy_linux',
         executable='joy_linux_node',
         output='screen',
-        parameters=[],
+        # 50 Hz is more than the 30 ms control loop can use; see ps4_controller.launch.py
+        parameters=[{'coalesce_interval': 0.02}],
         respawn=True,
         respawn_delay=1
     )
