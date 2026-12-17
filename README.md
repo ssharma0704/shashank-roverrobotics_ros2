@@ -8,7 +8,7 @@
 
   
 
-- This package is exclusively built for ROS2. The ``jazzy`` branch is tested on Ubuntu 24.04 with ROS 2 Jazzy (JetPack 7 on NVIDIA Jetson); the ``humble`` branch is tested on Ubuntu 22.04 with ROS 2 Humble (JetPack 6 on NVIDIA Jetson). Use the branch that matches your Jetson's JetPack version.
+- This package is exclusively built for ROS2. The ``jazzy`` branch is tested on Ubuntu 24.04 with ROS 2 Jazzy (JetPack 7 on NVIDIA Jetson); the ``humble`` branch is tested on Ubuntu 22.04 with ROS 2 Humble (JetPack 6 on NVIDIA Jetson). Use the branch that matches your Jetson's JetPack version. A ``lyrical`` branch for Ubuntu 26.04 with ROS 2 Lyrical is **under development** and not ready for use on a robot.
 
   
 
@@ -16,7 +16,7 @@
 
   
 
-- Stable releases are published on a branch per ROS 2 distribution. Use the branch matching your distribution (``humble`` or ``jazzy``) rather than the development branch.
+- Stable releases are published on a branch per ROS 2 distribution. Use the branch matching your distribution (``humble`` or ``jazzy``) rather than a development branch (``lyrical`` is one for now).
 
 > [!IMPORTANT]
 > **Rover Pro owners: update the motor-board firmware and this driver together.** The driver identifies the firmware build at every start and enables only what that build supports; the firmware's closed loop, settings table and safety features need a matching driver. Update the driver first, then flash the firmware, then check the build the driver reports. The recommended firmware is 2.0.9 (BuildNO 20009). See [Rover Pro](#rover-pro) for what is new, how to read the firmware version, the compatibility table and the flashing guide.
@@ -1246,7 +1246,7 @@ All sensors are switched on in the same file:
 nano ~/rover_workspace/src/roverrobotics_ros2/roverrobotics_driver/config/accessories.yaml
 ```
 
-**If the IMU, the 2D LiDAR or the camera is switched on but unplugged or broken, the robot software stops and restarts every few seconds, and the robot will not drive.** This is deliberate, so a missing sensor is never silently ignored. To drive without it, set it back to ``active: false``, then build and restart.
+**A sensor that is switched on but unplugged or broken does not stop the robot.** Its driver is restarted every few seconds until the sensor is back, and the robot keeps driving without its data. To stop the retries, set it back to ``active: false``, then build and restart.
 
 ### BNO055 IMU
 
