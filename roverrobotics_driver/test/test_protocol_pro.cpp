@@ -328,6 +328,10 @@ class FakeBoard {
     std::lock_guard<std::mutex> lock(mutex_);
     return pstatus_;
   }
+  void set_save_delay(std::chrono::milliseconds delay) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    save_delay_ = delay;
+  }
   int saves() {
     std::lock_guard<std::mutex> lock(mutex_);
     return save_count_;
@@ -602,7 +606,7 @@ class FakeBoard {
       case 244:
         for (int i = 0; i < count(); i++) firmware_.stored[i] = pv_[i];
         save_count_++;
-        save_status_ = static_cast<uint16_t>((save_count_ << 8) | 1);
+        save_due_ = std::chrono::steady_clock::now() + save_delay_;
         update_dirty();
         break;
       case 245:
@@ -688,7 +692,11 @@ class FakeBoard {
       case 132: value = static_cast<uint16_t>(loop_count()); return true;
       case 134: value = up ? 40 : 0; return true;
       case 136: value = 0; return true;
-      case 138: value = save_status_; return true;
+      case 138:  // the count shows up once the flash write is done
+        if (save_count_ > 0 && std::chrono::steady_clock::now() >= save_due_)
+          save_status_ = static_cast<uint16_t>((save_count_ << 8) | 1);
+        value = save_status_;
+        return true;
       case 140: value = sel_; return true;
       case 142: value = sel_ < count() ? spec(sel_).min : 0x8000; return true;
       case 144: value = sel_ < count() ? spec(sel_).max : 0x8000; return true;
@@ -763,6 +771,8 @@ class FakeBoard {
   uint8_t sel_ = 0, hi_ = 0, seq_ = 0;
   uint16_t last_write_ = 0xFF00, writes_ = 0, save_status_ = 0;
   int save_count_ = 0;
+  std::chrono::milliseconds save_delay_{0};
+  std::chrono::steady_clock::time_point save_due_;
   int cl_mode_ = 0;
   uint16_t reg50_ = 0;
   uint8_t arm_cmd_ = 0, arm_val_ = 0;
@@ -1878,6 +1888,22 @@ TEST(ProFwBoardPty, SaveIsRefusedUntilAllowedThenArmedAndConfirmed) {
   EXPECT_EQ(board.param(4), 1843);
   EXPECT_EQ(pro->board_info().target[4], 1843);
   EXPECT_EQ(board.saves(), 1);  // not saved
+  EXPECT_TRUE(pro->board_info().ready);
+}
+
+TEST(ProFwBoardPty, SlowSaveIsPolledUntilConfirmed) {
+  FakeBoard board;
+  auto pro = ready_board(board, firmware_2000x(20005));
+  ASSERT_TRUE(wait_board_ready(*pro, 5000ms));
+  pro->set_allow_firmware_param_save(true);
+  board.set_save_delay(300ms);  // several polls: the first one used to be the last
+  ProFwResult r = pro->fw_save();
+  EXPECT_TRUE(r.ok) << r.message;
+  EXPECT_TRUE(pro->board_info().ready);
+  board.set_save_delay(60000ms);  // never confirmed: reported, and the board is usable again
+  r = pro->fw_save();
+  EXPECT_FALSE(r.ok);
+  EXPECT_NE(r.message.find("save not confirmed"), std::string::npos) << r.message;
   EXPECT_TRUE(pro->board_info().ready);
 }
 
@@ -4243,8 +4269,8 @@ TEST(ProFw20009, LayoutTablesAndRanges) {
     EXPECT_STREQ(PRO_FW_PARAMS_0130[id].name, PRO_FW_PARAMS_012E[id].name);
     EXPECT_EQ(PRO_FW_PARAMS_0130[id].min, PRO_FW_PARAMS_012E[id].min) << id;
     EXPECT_EQ(PRO_FW_PARAMS_0130[id].protection, PRO_FW_PARAMS_012E[id].protection) << id;
-    if (id != 15 && id != 45) EXPECT_EQ(PRO_FW_PARAMS_0130[id].def, PRO_FW_PARAMS_012E[id].def) << id;
-    if (id != 45) EXPECT_EQ(PRO_FW_PARAMS_0130[id].max, PRO_FW_PARAMS_012E[id].max) << id;
+    if (id != 15 && id != 45) { EXPECT_EQ(PRO_FW_PARAMS_0130[id].def, PRO_FW_PARAMS_012E[id].def) << id; }
+    if (id != 45) { EXPECT_EQ(PRO_FW_PARAMS_0130[id].max, PRO_FW_PARAMS_012E[id].max) << id; }
   }
   EXPECT_EQ(PRO_FW_PARAMS_012E[15].def, 150);
   EXPECT_EQ(PRO_FW_PARAMS_0130[15].def, 400);

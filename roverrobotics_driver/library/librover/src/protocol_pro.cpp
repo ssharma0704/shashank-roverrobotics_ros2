@@ -1014,14 +1014,15 @@ void ProProtocolObject::motors_control_loop(int sleeptime) {
       side_prev_[0] = motor1_vel;
       side_prev_[1] = motor2_vel;
     }
-    if (motor1_vel == 0) motor1_control_.reset();
-    if (motor2_vel == 0) motor2_control_.reset();
     // regs 2/4 are not motor RPM on any build; the profile says by how much
     rpm1 = rpm1 * rpm_scale;
     rpm2 = rpm2 * rpm_scale;
     double motor1_measured_vel = rpm1 / MOTOR_RPM_TO_MPS_RATIO_;
     double motor2_measured_vel = rpm2 / MOTOR_RPM_TO_MPS_RATIO_;
     lock.lock();
+    // under the lock: a live gain or mode change replaces these objects
+    if (motor1_vel == 0) motor1_control_.reset();
+    if (motor2_vel == 0) motor2_control_.reset();
     // e-stop, a firmware change or the board gate closing may have come in
     // while unlocked; they win
     if (estop_ || !motion_ready()) {
@@ -2137,9 +2138,13 @@ void ProProtocolObject::prepend_ops(std::vector<BoardOp> ops) {
 
 bool ProProtocolObject::board_next_frame(
     std::chrono::steady_clock::time_point now, uint8_t &cmd, uint8_t &val) {
+  // three reads of the counter, where the poll settings make those slow
+  const double loop_hz = poll_.rate_of(FW_LOOP_COUNT);
+  const double stall_ms =
+      loop_hz > 0.0 ? std::max<double>(LOOP_STALL_MS_, 3000.0 / loop_hz) : LOOP_STALL_MS_;
   if (board_.phase == ProBoardInfo::PHASE_READY && board_.caps2 > 0 &&
       (board_.caps2 & ProBoardInfo::CAP2_LOOP_TELEMETRY) && loop_reads_ >= 2 &&
-      now - loop_changed_ > std::chrono::milliseconds(LOOP_STALL_MS_)) {
+      std::chrono::duration<double, std::milli>(now - loop_changed_).count() > stall_ms) {
     board_lost(strf("loop counter (reg 132) stopped at %ld", board_.loop_count));
   }
   // bounded: a CALL always pops itself, so this cannot spin
@@ -2530,8 +2535,8 @@ bool ProProtocolObject::board_store_fw9(uint8_t reg, long v, bool unsupported) {
     case FW9_PROBE_R: f.probe[reg == FW9_PROBE_R] = val; return true;
     case FW9_FLIP_REVERSALS: f.flip_reversals = val; return true;
     case FW9_LOOP_SAMPLES:  // hi byte carries the MAX6615 reg 0x1C read at boot
-      f.loop_samples = val & 0xFF;
-      f.fan_reg1c = (val & 0x4000) ? ((val >> 8) & 0x3F) : -1;
+      f.loop_samples = val >= 0 ? val & 0xFF : -1;
+      f.fan_reg1c = (val >= 0 && (val & 0x4000)) ? ((val >> 8) & 0x3F) : -1;
       return true;
     case FW9_LOWV: f.lowv = val; return true;
     case FW9_FAN_TACH: f.fan_tach = val; return true;
@@ -3296,10 +3301,13 @@ ProFwResult ProProtocolObject::run_job(std::unique_lock<std::mutex> &lock,
       auto poll = std::make_shared<std::function<void()>>();
       std::weak_ptr<std::function<void()>> weak = poll;
       *poll = [this, before, deadline, weak] {
+        // the queued op owns the next round; with only the weak one the poll died
+        // after a single read and left the board "busy" for good
+        auto self = weak.lock();
         std::vector<BoardOp> ops;
         op_wait(ops, 50);
         op_read(ops, FW_SAVE_STATUS, nullptr);
-        op_call(ops, [this, before, deadline, weak] {
+        op_call(ops, [this, before, deadline, self] {
           const long s = board_.save_status;
           if (s >= 0 && *before >= 0 && (s >> 8) != (*before >> 8)) {
             std::vector<BoardOp> tail;
@@ -3328,7 +3336,7 @@ ProFwResult ProProtocolObject::run_job(std::unique_lock<std::mutex> &lock,
                                        SAVE_TIMEOUT_MS_));
             return;
           }
-          if (auto again = weak.lock()) (*again)();
+          if (self) (*self)();
         });
         run_ops(ops);
       };

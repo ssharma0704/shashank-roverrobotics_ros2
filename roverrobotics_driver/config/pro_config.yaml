@@ -239,7 +239,7 @@ roverrobotics_driver:
       kp_lo: 0           # 1e-4 duty/ERPM at v_sched and below (0..10000), 0 = kp everywhere
       v_sched: 0         # ERPM, kp_lo up to it, kp from 2 x v_sched (0..10000)
       cl_flags: 3        # bit 0 slew-aware integration, bit 1 start without P (0..3);
-                         # 0 = the 20007 integration and start. FW 20009 (0..255) adds:
+                         # 0 = the 20007 integration and start. FW 20009 (0..511) adds:
                          # 2 stick-slip hold + break-away kick, 3 DIRO one-edge glitch
                          # filter, 4 thermal derate, 5 battery soft limit (bat_ilim_pct),
                          # 6 voltage-compensated feedforward, 7 Timer4 100 Hz loop.
