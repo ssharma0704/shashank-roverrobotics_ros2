@@ -31,6 +31,7 @@
 Each section below is collapsed: click ▶ (the "Show …" line under a heading) to expand it.
 
 - [About](#about)
+- [Lyrical port status](#lyrical-port-status)
 - [New here? Start with this](#new-here-start-with-this)
   - [What you need](#what-you-need)
   - [ROS words in plain English](#ros-words-in-plain-english)
@@ -136,7 +137,19 @@ rosdep install --from-paths src --ignore-src -y
 colcon build
 ```
 
-@@STATUS@@
+| Area | State |
+| --- | --- |
+| Build on Lyrical (Ubuntu 26.04, amd64) | Works, no warnings with the default flags |
+| Unit tests | Pass |
+| Nav2 and SLAM Toolbox launch files | Start in a container with a fake map, scan and transforms; Nav2 accepts a goal and sends ``/cmd_vel`` |
+| Any robot, controller or sensor | **Not tested** |
+| NVIDIA Jetson | **Not tested** |
+| Install scripts | **Not checked for Lyrical** |
+| RPLIDAR | No ``rplidar_ros`` package for Lyrical yet: build it from source. Not tested |
+
+Differences from ``jazzy``: Nav2 is set to keep publishing plain ``Twist`` on ``/cmd_vel`` (``enable_stamped_cmd_vel: false``), which is what the driver reads. If you use your own Nav2 parameters, keep that line, or the robot will not move.
+
+
 
 ## New here? Start with this
 
