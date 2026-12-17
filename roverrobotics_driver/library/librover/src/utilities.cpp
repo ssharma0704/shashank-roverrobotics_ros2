@@ -106,7 +106,7 @@ std::optional<double> PersistentParams::read_param(std::string param_name){
 std::vector<std::string> PersistentParams::split_(std::string str, std::string token) {
   std::vector<std::string> result;
   while (str.size()) {
-    int index = str.find(token);
+    const size_t index = str.find(token);
     if (index != std::string::npos) {
       result.push_back(str.substr(0, index));
       str = str.substr(index + token.size());

@@ -4,7 +4,7 @@
 
 namespace RoverRobotics 
 {
-    CommCan::CommCan(const char *device,std::function<void(std::vector<uint8_t>)> parsefunction,std::vector<uint8_t> setting)
+    CommCan::CommCan(const char *device,std::function<void(std::vector<uint8_t>)> parsefunction,std::vector<uint8_t>)
     : is_connected_(false) 
     {
         if ((fd = socket(PF_CAN, SOCK_RAW, CAN_RAW)) < 0) 
@@ -26,6 +26,7 @@ namespace RoverRobotics
         if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) 
         {
             std::cerr << "error in socket bind" << std::endl;
+            close(fd);
             throw(-2);
         }
         /* bounded wait so the read loop can observe stop_ */
@@ -48,7 +49,7 @@ namespace RoverRobotics
     void CommCan::write_to_device(std::vector<uint8_t> msg) 
     {
         Can_write_mutex_.lock();
-        if (msg.size() == CAN_MSG_SIZE_) 
+        if (msg.size() == static_cast<size_t>(CAN_MSG_SIZE_)) 
         {
             // convert msg to frame
             frame.can_id = static_cast<uint32_t>((msg[0] << 24) + (msg[1] << 16) + (msg[2] << 8) + msg[3]);
@@ -69,12 +70,12 @@ namespace RoverRobotics
 
     void CommCan::read_device_loop(std::function<void(std::vector<uint8_t>)> parsefunction) 
     {
-        std::chrono::milliseconds time_last = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
+        std::chrono::milliseconds time_last = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
         
         while (!stop_)
         {
             int num_bytes = read(fd, &robot_frame, sizeof(robot_frame));
-            std::chrono::milliseconds time_now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
+            std::chrono::milliseconds time_now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
             
             if (num_bytes <= 0) 
             {
@@ -94,7 +95,7 @@ namespace RoverRobotics
             msg.push_back(robot_frame.can_id);
             msg.push_back(robot_frame.can_dlc);
 
-            for (int i = 0; i < sizeof(robot_frame.data); i++) 
+            for (size_t i = 0; i < sizeof(robot_frame.data); i++) 
             {
                 msg.push_back(robot_frame.data[i]);
             }
