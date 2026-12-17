@@ -137,15 +137,35 @@ rosdep install --from-paths src --ignore-src -y
 colcon build
 ```
 
-| Area | State |
+**Status: under development, simulation testing only (December 2026).** ✅ passed, ⏳ not tested yet, ❌ not supported yet.
+
+| Robot | Simulation | Real robot |
+| --- | --- | --- |
+| Mini | ✅ | ⏳ |
+| Mini 2WD | ✅ drive only (the model has no LiDAR or IMU) | ⏳ |
+| MITI, MITI 65, MITI Neo | ✅ | ⏳ |
+| MAX 130, MAX 150 | ✅ | ⏳ |
+| MAX 130 Neo, MAX 150 Neo | ✅ drive only (the models have no LiDAR or IMU) | ⏳ |
+| MEGA | ✅ | ⏳ |
+| Rover Pro (tracked, flippers) | ✅ | ⏳ |
+| Pro 4WD, Pro 2WD | ✅ | ⏳ |
+| Zero | ✅ with the 2WD model standing in | ⏳ |
+
+*Simulation ✅* means: the robot was driven straight and turned in place in [Rover Land](https://github.com/ssharma0704/shashank_rover_land/tree/lyrical) on Gazebo Jetty, with straight-line odometry within 2% of the true distance, a full stop, and LiDAR and IMU data where the model has them. Measured turns were within about 3% of the same test on Jazzy.
+
+**The simulation does not run the motor driver.** Gazebo stands in for the motors, so the ``roverrobotics_driver`` node, the CAN and serial links, the emergency stop on the motors and the battery readings still need a real robot.
+
+| Feature | State |
 | --- | --- |
-| Build on Lyrical (Ubuntu 26.04, amd64) | Works, no warnings with the default flags |
-| Unit tests | Pass |
-| Nav2 and SLAM Toolbox launch files | Start in a container with a fake map, scan and transforms; Nav2 accepts a goal and sends ``/cmd_vel`` |
-| Any robot, controller or sensor | **Not tested** |
-| NVIDIA Jetson | **Not tested** |
-| Install scripts | **Not checked for Lyrical** |
-| RPLIDAR | No ``rplidar_ros`` package for Lyrical yet: build it from source. Not tested |
+| Build (Ubuntu 26.04, amd64) | ✅ no warnings with the default flags |
+| Unit tests, including the driver against simulated motor controllers | ✅ |
+| Nav2 with SLAM Toolbox | ✅ in simulation: a Mini mapped a maze and Nav2 reported two goals reached; its true position was up to 0.5 m off, not tuned yet |
+| Nav2 in a saved map | ⏳ |
+| PS4 and PS5 controllers | ⏳ |
+| BNO055 IMU, GPS, RealSense, SICK multiScan | ⏳ |
+| RPLIDAR S2 | ❌ no ``rplidar_ros`` package for Lyrical yet; build it from source (⏳) |
+| NVIDIA Jetson (arm64) | ⏳ |
+| Install scripts | ⏳ |
 
 Differences from ``jazzy``: Nav2 is set to keep publishing plain ``Twist`` on ``/cmd_vel`` (``enable_stamped_cmd_vel: false``), which is what the driver reads. If you use your own Nav2 parameters, keep that line, or the robot will not move.
 
@@ -1586,13 +1606,13 @@ We also recommend these ROS2 tutorial playlists from [Articulated Robotics](http
 <details>
 <summary>Show simulation setup</summary>
 
-The simulation has its own repository: **[Rover Land](https://github.com/RoverRobotics/rover_land)** (ROS 2 Jazzy, Gazebo Harmonic). It has test worlds (a mobility course with ramps, stairs and rubble, a warehouse with loading docks, an apartment, a farm and a city block), every Rover robot including the tracked Pro with flippers, several robots in one world, a drone, and PS5/PS4 driving. Its README walks through the whole install, starting from a fresh Ubuntu 24.04.
+The simulation has its own repository: **[Rover Land](https://github.com/ssharma0704/shashank_rover_land/tree/lyrical)** (``lyrical`` branch, under development: ROS 2 Lyrical, Gazebo Jetty). It has test worlds (a mobility course with ramps, stairs and rubble, a warehouse with loading docks, an apartment, a farm and a city block), every Rover robot including the tracked Pro with flippers, several robots in one world, a drone, and PS5/PS4 driving. Its README walks through the whole install, starting from a fresh Ubuntu 26.04.
 
 The robot models it uses are the ones in this repository (``roverrobotics_description``), so the simulated robots match the real ones; Rover Land's ``rover.repos`` fetches this repository for you:
 
 ```bash
 mkdir -p ~/rover_ws/src && cd ~/rover_ws/src
-git clone -b jazzy https://github.com/RoverRobotics/rover_land.git
+git clone -b lyrical https://github.com/ssharma0704/shashank_rover_land.git rover_land
 vcs import < rover_land/rover.repos
 cd ~/rover_ws && rosdep install --from-paths src --ignore-src -y
 colcon build --symlink-install --packages-up-to roverrobotics_gazebo
