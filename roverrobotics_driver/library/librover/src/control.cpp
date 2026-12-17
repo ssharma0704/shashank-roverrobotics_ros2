@@ -116,8 +116,8 @@ robot_velocities scaleAngularCommand(robot_velocities target_velocities,
 PidController::PidController(struct pid_gains pid_gains, std::string name)
     : /* defaults */
       integral_error_(0),
-      previous_error_(0),
       integral_error_limit_(std::numeric_limits<float>::max()),
+      previous_error_(0),
       pos_max_output_(std::numeric_limits<float>::max()),
       neg_max_output_(std::numeric_limits<float>::lowest()),
       time_last_(std::chrono::steady_clock::now()),
@@ -133,8 +133,8 @@ PidController::PidController(struct pid_gains pid_gains,
                              std::string name)
     : /* defaults */
       integral_error_(0),
-      previous_error_(0),
       integral_error_limit_(std::numeric_limits<float>::max()),
+      previous_error_(0),
       time_last_(std::chrono::steady_clock::now()),
       time_origin_(std::chrono::steady_clock::now()) {
   name_ = name;
@@ -275,17 +275,17 @@ SkidRobotMotionController::SkidRobotMotionController(
     float max_motor_duty, float min_motor_duty, float left_trim,
     float right_trim, float open_loop_max_wheel_rpm)
     : log_folder_path_("~/Documents/"),
-      duty_cycles_({0}),
-      measured_velocities_({0}),
+      measured_velocities_({0, 0}),
+      max_linear_acceleration_(std::numeric_limits<float>::max()),
+      max_angular_acceleration_(std::numeric_limits<float>::max()),
       angular_scaling_params_((angular_scaling_params){.a_coef = 0,
                                                        .b_coef = 0,
                                                        .c_coef = 1,
                                                        .min_scale_val = 1.0,
                                                        .max_scale_val = 1.0}),
-      max_linear_acceleration_(std::numeric_limits<float>::max()),
-      max_angular_acceleration_(std::numeric_limits<float>::max()),
       time_last_(std::chrono::steady_clock::now()),
-      time_origin_(std::chrono::steady_clock::now()) {
+      time_origin_(std::chrono::steady_clock::now()),
+      duty_cycles_({0, 0, 0, 0}) {
   open_loop_max_wheel_rpm_ = open_loop_max_wheel_rpm;
   min_motor_duty_ = min_motor_duty;
   max_motor_duty_ = max_motor_duty;
@@ -329,17 +329,17 @@ SkidRobotMotionController::SkidRobotMotionController(
     float rest_wheel_rpm, float brake_band_duty, float brake_band_rpm,
     float rpm_per_duty)
     : log_folder_path_("~/Documents/"),
-      duty_cycles_({0}),
-      measured_velocities_({0}),
+      measured_velocities_({0, 0}),
+      max_linear_acceleration_(std::numeric_limits<float>::max()),
+      max_angular_acceleration_(std::numeric_limits<float>::max()),
       angular_scaling_params_((angular_scaling_params){.a_coef = 0,
                                                        .b_coef = 0,
                                                        .c_coef = 1,
                                                        .min_scale_val = 1.0,
                                                        .max_scale_val = 1.0}),
-      max_linear_acceleration_(std::numeric_limits<float>::max()),
-      max_angular_acceleration_(std::numeric_limits<float>::max()),
       time_last_(std::chrono::steady_clock::now()),
-      time_origin_(std::chrono::steady_clock::now()) {
+      time_origin_(std::chrono::steady_clock::now()),
+      duty_cycles_({0, 0, 0, 0}) {
 #ifdef DEBUG
   /*open a log file to store control data*/
   auto t = std::time(nullptr);
@@ -798,7 +798,7 @@ robot_velocities SkidRobotMotionController::getMeasuredVelocities(
 }
 
 motor_data SkidRobotMotionController::runMotionControl(
-    robot_velocities velocity_targets, motor_data current_duty_cycles,
+    robot_velocities velocity_targets, motor_data /*current_duty_cycles*/,
     motor_data current_wheel_speeds) {
   /* take the time*/
   std::chrono::steady_clock::time_point time_now =
@@ -807,9 +807,6 @@ motor_data SkidRobotMotionController::runMotionControl(
   /* delta time (S) */
   float delta_time =
       std::chrono::duration<float>(time_now - time_last_).count();
-
-  float accumulated_time =
-      std::chrono::duration<float>(time_now - time_origin_).count();
 
   time_last_ = time_now;
 
