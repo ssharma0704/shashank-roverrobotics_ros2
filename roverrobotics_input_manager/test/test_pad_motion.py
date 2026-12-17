@@ -17,7 +17,7 @@ class _Log:
     def info(self, msg):
         pass
 
-    def warn(self, msg):
+    def warning(self, msg):
         pass
 
     def error(self, msg):

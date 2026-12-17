@@ -2,6 +2,10 @@
 # ROS 2 Driver for Rover Robots
 
 
+> [!WARNING]
+> **The ``lyrical`` branch is under development. Do not use it on a robot yet.** It is a port of the ``jazzy`` branch to ROS 2 Lyrical on Ubuntu 26.04 and has not been tested on hardware. Test results and instructions elsewhere on this page were written for Humble and Jazzy. For a working robot use the ``jazzy`` or ``humble`` branch. See [Lyrical port status](#lyrical-port-status).
+
+
 ## About:
 
 - This package is being created to add necessary features and improvements for our robots, specifically for ros2. Our ros2 package has been lacking in regards to out-of-the-box support for items such as URDF, Simulation, Slam, and Navigation. This package aims to bring our ros2 up to speed with all of these features.
@@ -119,6 +123,20 @@ Each section below is collapsed: click ▶ (the "Show …" line under a heading)
   - [Changes to be aware of](#changes-to-be-aware-of-1)
   - [Known issues](#known-issues-1)
   - [Development timeline](#development-timeline-1)
+
+## Lyrical port status
+
+Under development, in [ssharma0704/shashank-roverrobotics_ros2](https://github.com/ssharma0704/shashank-roverrobotics_ros2/tree/lyrical). To build it on Ubuntu 26.04 with ROS 2 Lyrical:
+
+```bash
+cd ~/rover_workspace/src
+git clone -b lyrical https://github.com/ssharma0704/shashank-roverrobotics_ros2.git
+cd ~/rover_workspace
+rosdep install --from-paths src --ignore-src -y
+colcon build
+```
+
+@@STATUS@@
 
 ## New here? Start with this
 

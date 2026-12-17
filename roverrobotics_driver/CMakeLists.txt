@@ -1,8 +1,9 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.20)
 project(roverrobotics_driver)
 
-# Default to C++17
-add_compile_options(-std=c++17)
+# rclcpp on Lyrical needs C++20
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(-g)
@@ -15,6 +16,9 @@ find_package(std_msgs REQUIRED)
 #find_package(rover_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(rcpputils REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
@@ -56,18 +60,20 @@ target_include_directories(roverrobotics_driver
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/library/librover/include>
   $<INSTALL_INTERFACE:include>)
 
-ament_target_dependencies(roverrobotics_driver
-  rclcpp
-  std_msgs
-  geometry_msgs
-  #rover_msgs
-  nav_msgs
-  tf2_geometry_msgs
-  sensor_msgs
-  diagnostic_msgs
-  std_srvs
-  #diagnostic_updater
-  )
+# ament_target_dependencies() was removed in Lyrical
+target_link_libraries(roverrobotics_driver PUBLIC
+  Eigen3::Eigen
+  rclcpp::rclcpp
+  rcpputils::rcpputils
+  tf2::tf2
+  tf2_ros::tf2_ros
+  tf2_geometry_msgs::tf2_geometry_msgs
+  ${std_msgs_TARGETS}
+  ${geometry_msgs_TARGETS}
+  ${nav_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${diagnostic_msgs_TARGETS}
+  ${std_srvs_TARGETS})
 
 install(DIRECTORY
   launch

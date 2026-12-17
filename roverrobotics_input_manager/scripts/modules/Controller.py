@@ -3,7 +3,7 @@ def _at(states, index, previous, logger):
     if index < len(states):
         return states[index]
     if logger:
-        logger.warn(f'joy message has only {len(states)} entries but the mapping wants '
+        logger.warning(f'joy message has only {len(states)} entries but the mapping wants '
                     f'index {index}: holding the last value. Check the pad map.')
     return previous
 

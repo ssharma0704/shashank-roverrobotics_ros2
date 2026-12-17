@@ -34,10 +34,10 @@ class FakeLogger:
     def __init__(self):
         self.lines = []
 
-    def warn(self, m):
+    def warning(self, m):
         self.lines.append(m)
 
-    warning = info = error = fatal = warn
+    info = error = fatal = warning
 
 
 class FakeNode:

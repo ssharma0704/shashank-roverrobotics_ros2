@@ -188,10 +188,10 @@ class Mapper(Node):
                 continue
             trigger = self._bool_topic('trigger')
             if trigger is None:
-                self.get_logger().warn(f'pad dropped ({what}) but no e-stop trigger is mapped')
+                self.get_logger().warning(f'pad dropped ({what}) but no e-stop trigger is mapped')
                 continue
             trigger._publisher.publish(Bool(data=True))
-            self.get_logger().warn(f'pad dropped ({what}): soft e-stop triggered; '
+            self.get_logger().warning(f'pad dropped ({what}): soft e-stop triggered; '
                                    'reset to drive again')
             self._indicator.dropped()
 
@@ -225,7 +225,7 @@ class Mapper(Node):
         if self._pad_pct is None:
             self.get_logger().info(f'pad battery {pct}%')
         elif pct <= 20 < self._pad_pct:
-            self.get_logger().warn(f'pad battery {pct}%: charge it, a flat pad stops the robot')
+            self.get_logger().warning(f'pad battery {pct}%: charge it, a flat pad stops the robot')
         self._pad_pct = pct
 
     def _diagnostics_callback(self, msg: DiagnosticArray):
@@ -237,7 +237,7 @@ class Mapper(Node):
             if faulted != self._faulted:
                 self._faulted = faulted
                 if faulted:
-                    self.get_logger().warn(f'driver reports an error: {status.message}')
+                    self.get_logger().warning(f'driver reports an error: {status.message}')
                 else:
                     self.get_logger().info(f'cleared: {status.message}')
             self._indicator.set_hardware_fault(faulted)
@@ -310,7 +310,7 @@ class Mapper(Node):
             return
         self._pad_stale = True
         self._flipper_cmd = 0.0
-        self.get_logger().warn(f'no pad report for {age:.2f} s: stopping; sticks ignored until '
+        self.get_logger().warning(f'no pad report for {age:.2f} s: stopping; sticks ignored until '
                                'the link is back and the reset button is pressed')
         for topic in self._topics._topics.values():
             if isinstance(topic, TwistTopic):

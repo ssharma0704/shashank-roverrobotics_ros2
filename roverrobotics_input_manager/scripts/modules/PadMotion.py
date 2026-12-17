@@ -92,7 +92,7 @@ class PadMotion:
                     errors.append(f'{path}: {e.strerror}')
             if fd is None:
                 if errors and not self._warned:
-                    self._log.warn('drop stop off: cannot read the pad motion sensors '
+                    self._log.warning('drop stop off: cannot read the pad motion sensors '
                                    f'({"; ".join(errors)})')
                     self._warned = True
                 time.sleep(1.0)
