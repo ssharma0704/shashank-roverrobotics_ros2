@@ -445,7 +445,11 @@ class RobotDriver : public rclcpp::Node {
   void estop_reset_event_callback(std_msgs::msg::Bool::ConstSharedPtr &msg);
   void publish_estop_status();
   /* float/double parameter that also accepts an integer in the YAML (8 as well as 8.0) */
-  double declare_number_(const std::string &name, double default_value);
+  double declare_number_(const std::string &name, double default_value,
+                         rcl_interfaces::msg::ParameterDescriptor descriptor =
+                             rcl_interfaces::msg::ParameterDescriptor());
+  /* declare_number_, with the default (and an error) unless finite and > 0 */
+  double declare_positive_(const std::string &name, double default_value);
   bool halted_ = true;
   /**
    * @brief Robot Unique Info Request Topic Event Callback

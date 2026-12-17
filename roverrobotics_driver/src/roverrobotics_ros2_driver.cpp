@@ -33,6 +33,10 @@ double mapValue(double x, double inMin, double inMax, double outMin, double outM
   if (x<inMin){
     return 0.0;
   }
+  else if (x > inMax)
+  {
+    return outMax;
+  }
   else
   {
     return outMin + (x-inMin)*(outMax-outMin)/(inMax-inMin);
@@ -47,7 +51,7 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
       declare_parameter("robot_status_topic", ROBOT_STATUS_TOPIC_DEFAULT_);
   diagnostics_topic_ =
       declare_parameter("diagnostics_topic", DIAGNOSTICS_TOPIC_DEFAULT_);
-  robot_status_frequency_ = declare_number_("robot_status_frequency",
+  robot_status_frequency_ = declare_positive_("robot_status_frequency",
                                               ROBOT_STATUS_FREQUENCY_DEFAULT_);
   robot_info_request_topic_ = declare_parameter(
       "robot_info_request_topic", ROBOT_INFO_REQUEST_TOPIC_DEFAULT_);
@@ -56,12 +60,25 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
   robot_type_ = declare_parameter("robot_type", ROBOT_TYPE_DEFAULT_);
   device_port_ = declare_parameter("device_port", DEVICE_PORT_DEFAULT_);
   comm_type_ = declare_parameter("comm_type", COMM_TYPE_DEFAULT_);
-  wheel_radius_ = declare_number_("wheel_radius", WHEEL_RADIUS_DEFAULT_);
-  wheel_base_ = declare_number_("wheel_base", WHEEL_BASE_DEFAULT_);
+  wheel_radius_ = declare_positive_("wheel_radius", WHEEL_RADIUS_DEFAULT_);
+  wheel_base_ = declare_positive_("wheel_base", WHEEL_BASE_DEFAULT_);
   robot_length_ = declare_number_("robot_length", ROBOT_LENGTH_DEFAULT_);
   gear_ratio_ = declare_number_("gear_ratio", GEAR_RATIO_DEFAULT_);
   motor_pole_pairs_ = declare_number_("motor_pole_pairs", MOTOR_POLE_PAIRS_DEFAULT_);
-  serial_number_ = declare_parameter("serial_number", SERIAL_NUMBER_DEFAULT_);
+  {
+    /* a serial of digits only, unquoted in the yaml, arrives as an integer */
+    rcl_interfaces::msg::ParameterDescriptor d;
+    d.dynamic_typing = true;
+    const auto v = declare_parameter(
+        "serial_number", rclcpp::ParameterValue(std::string(SERIAL_NUMBER_DEFAULT_)), d);
+    if (v.get_type() == rclcpp::ParameterType::PARAMETER_STRING) {
+      serial_number_ = v.get<std::string>();
+    } else if (v.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER) {
+      serial_number_ = std::to_string(v.get<int64_t>());
+    } else {
+      RCLCPP_ERROR(get_logger(), "serial_number must be text: put it in quotes");
+    }
+  }
   wheel_trim_fl_ = declare_number_("wheel_trim_fl", WHEEL_TRIM_FL_DEFAULT_);
   wheel_trim_fr_ = declare_number_("wheel_trim_fr", WHEEL_TRIM_FR_DEFAULT_);
   wheel_trim_rl_ = declare_number_("wheel_trim_rl", WHEEL_TRIM_RL_DEFAULT_);
@@ -126,6 +143,11 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
       declare_number_("pose_yaw_covariance", POSE_YAW_COVAR_DEFAULT);
 
   max_velocity_step_ = declare_number_("max_velocity_step", MAX_VELOCITY_STEP_DEFAULT_);
+  if (!std::isfinite(max_velocity_step_) || max_velocity_step_ < 0.0) {
+    RCLCPP_ERROR(get_logger(), "max_velocity_step %f must be a finite number >= 0, using %.3f",
+                 max_velocity_step_, static_cast<double>(MAX_VELOCITY_STEP_DEFAULT_));
+    max_velocity_step_ = MAX_VELOCITY_STEP_DEFAULT_;
+  }
   /* the stop on silence, and the release of the resume gate, the stall hold
    * and the e-stop hold, depend on these two: a NaN or too short timeout would
    * let a continuous stream look like silence, a deadband of 0 or a large one
@@ -242,7 +264,7 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
   pub_odom_tf_ = declare_parameter("publish_tf", PUB_ODOM_TF_DEFAULT_);
   odom_topic_ = declare_parameter("odom_topic", "/odom_raw");
   odometry_frequency_ =
-      declare_number_("odometry_frequency", ROBOT_ODOM_FREQUENCY_DEFAULT_);
+      declare_positive_("odometry_frequency", ROBOT_ODOM_FREQUENCY_DEFAULT_);
   odom_frame_id_ = declare_parameter("odom_frame_id", "odom");
   odom_child_frame_id_ =
       declare_parameter("odom_child_frame_id", "base_link");
@@ -259,9 +281,9 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
       declare_number_("angular_max_scale", ANGULAR_SCALING_MAX_DEFAULT_);
   // Battery calibration
   battery_cells_ = declare_parameter("battery_cells", BATTERY_CELLS_DEFAULT_);
-  battery_voltage_multiplier_ = declare_parameter("battery_voltage_multiplier", BATTERY_VOLTAGE_MULTIPLIER_DEFAULT_);
-  battery_max_cell_voltage_ = declare_parameter("battery_max_cell_voltage", BATTERY_MAX_CELL_VOLTAGE_DEFAULT_);
-  battery_min_cell_voltage_ = declare_parameter("battery_min_cell_voltage", BATTERY_MIN_CELL_VOLTAGE_DEFAULT_);
+  battery_voltage_multiplier_ = declare_number_("battery_voltage_multiplier", BATTERY_VOLTAGE_MULTIPLIER_DEFAULT_);
+  battery_max_cell_voltage_ = declare_number_("battery_max_cell_voltage", BATTERY_MAX_CELL_VOLTAGE_DEFAULT_);
+  battery_min_cell_voltage_ = declare_number_("battery_min_cell_voltage", BATTERY_MIN_CELL_VOLTAGE_DEFAULT_);
   // Finished getting all parameters
   RCLCPP_INFO(get_logger(),
               "Robot type is Rover %s over %s", robot_type_.c_str(), comm_type_.c_str());
@@ -279,27 +301,27 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
   // Init Sub
   speed_command_subscriber_ = create_subscription<geometry_msgs::msg::Twist>(
       speed_topic_, rclcpp::QoS(1),
-      [=](geometry_msgs::msg::Twist::ConstSharedPtr msg) {
+      [this](geometry_msgs::msg::Twist::ConstSharedPtr msg) {
         velocity_event_callback(msg);
       });
   trim_event_subscriber_ = create_subscription<std_msgs::msg::Float32>(
       trim_topic_, rclcpp::QoS(3),
-      [=](std_msgs::msg::Float32::ConstSharedPtr msg) {
+      [this](std_msgs::msg::Float32::ConstSharedPtr msg) {
         trim_event_callback(msg);
       });
   estop_trigger_subscriber_ = create_subscription<std_msgs::msg::Bool>(
       estop_trigger_topic_, rclcpp::QoS(2),
-      [=](std_msgs::msg::Bool::ConstSharedPtr msg) {
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
         estop_trigger_event_callback(msg);
       });
   estop_reset_subscriber_ = create_subscription<std_msgs::msg::Bool>(
       estop_reset_topic_, rclcpp::QoS(2),
-      [=](std_msgs::msg::Bool::ConstSharedPtr msg) {
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
         estop_reset_event_callback(msg);
       });
   reset_odometry_subscriber_ = create_subscription<std_msgs::msg::Empty>(
       "~/reset_odometry", rclcpp::QoS(1),
-      [=](std_msgs::msg::Empty::ConstSharedPtr) {
+      [this](std_msgs::msg::Empty::ConstSharedPtr) {
         pos_x_ = 0.0;
         pos_y_ = 0.0;
         theta_ = 0.0;
@@ -308,7 +330,7 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
 
   robot_info__request_subscriber_ = create_subscription<std_msgs::msg::Bool>(
       robot_info_request_topic_, rclcpp::QoS(2),
-      [=](std_msgs::msg::Bool::ConstSharedPtr msg) {
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
         robot_info_request_callback(msg);
       });
 
@@ -324,7 +346,7 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
       diagnostics_topic_, rclcpp::QoS(10));
   diagnostics_timer_ = create_wall_timer(
       std::chrono::duration<double>(1.0 / DIAGNOSTICS_HZ_),
-      [=]() { publish_diagnostics(); });
+      [this]() { publish_diagnostics(); });
   battery_soc_publisher_ = create_publisher<sensor_msgs::msg::BatteryState>(
       "rover_" + robot_type_ + "/battery_status", rclcpp::QoS(10));
   if (pub_odom_tf_) {
@@ -358,9 +380,9 @@ RobotDriver::RobotDriver() : Node("roverrobotics", rclcpp::NodeOptions().use_int
         create_publisher<nav_msgs::msg::Odometry>(odom_topic_, rclcpp::QoS(4));
 
   odometry_timer_ =
-        create_wall_timer(1s / odometry_frequency_, [=]() { update_odom(); });
+        create_wall_timer(1s / odometry_frequency_, [this]() { update_odom(); });
   robot_status_timer_ = create_wall_timer(1s / robot_status_frequency_,
-                                          [=]() { publish_robot_status(); });
+                                          [this]() { publish_robot_status(); });
   RCLCPP_INFO(
       get_logger(),
       "Publishing Robot status on %s at %.2Fhz",
@@ -1190,6 +1212,15 @@ void RobotDriver::update_odom() {
     return;
   }
   odom_stale_rpm_run_ = 0;
+  /* a silent VESC leaves its last wheel speed in place while the driver holds
+   * the robot stopped: integrating it would drive the pose away */
+  if (robot_data_.stale_vesc != 0) {
+    RCLCPP_WARN_THROTTLE(get_logger(), steady_clock_, 5000,
+                         "VESC %d feedback is stale: odometry paused",
+                         static_cast<int>(robot_data_.stale_vesc));
+    last_odom_time_ = 0.0;
+    return;
+  }
   
   // RCLCPP_INFO(get_logger(), "Updating Robot Odom");
   nav_msgs::msg::Odometry odom;
@@ -1212,9 +1243,8 @@ void RobotDriver::update_odom() {
   odom_trans.header.frame_id = odom_frame_id_;
   odom_trans.child_frame_id = odom_child_frame_id_;
   
-  // Calculate time
-  rclcpp::Time ros_now_time = get_clock()->now();
-  now_time = ros_now_time.seconds();
+  // steady clock: a system clock correction must not move the pose
+  now_time = steady_clock_.now().seconds();
   
   const bool first_sample = (last_odom_time_ == 0.0);
   dt = now_time - last_odom_time_;
@@ -1466,8 +1496,9 @@ void RobotDriver::publish_ramped_velocity()
     robot_->set_robot_velocity(speeddata);
     return;
   }
-  /* ramp linear down only; acceleration is left to the PID */
-  if (target_linear_velocity_ < last_linear_velocity_) {
+  /* ramp linear down only; acceleration is left to the PID. A step of 0 is
+   * unlimited, as on the Pro: ramping by 0 would never reach a stop command */
+  if (max_velocity_step_ > 0.0 && target_linear_velocity_ < last_linear_velocity_) {
     last_linear_velocity_ =
       std::max(target_linear_velocity_,
                last_linear_velocity_ - max_velocity_step_);
@@ -1498,8 +1529,16 @@ void RobotDriver::estop_trigger_event_callback(
   }
 }
 
-double RobotDriver::declare_number_(const std::string &name, double default_value) {
-  rcl_interfaces::msg::ParameterDescriptor descriptor;
+double RobotDriver::declare_positive_(const std::string &name, double default_value) {
+  const double value = declare_number_(name, default_value);
+  if (std::isfinite(value) && value > 0.0) return value;
+  RCLCPP_ERROR(get_logger(), "%s %f must be a finite number > 0, using %f", name.c_str(), value,
+               default_value);
+  return default_value;
+}
+
+double RobotDriver::declare_number_(const std::string &name, double default_value,
+                                    rcl_interfaces::msg::ParameterDescriptor descriptor) {
   descriptor.dynamic_typing = true;
   auto value = declare_parameter(name, rclcpp::ParameterValue(default_value), descriptor);
   if (value.get_type() == rclcpp::ParameterType::PARAMETER_DOUBLE) return value.get<double>();
@@ -1641,7 +1680,8 @@ void RobotDriver::declare_fw_param(int id, long value, long lo, long hi, bool re
   fw_declared_max_[id] = hi;
   updating_fw_params_ = true;
   if (redeclare) {
-    undeclare_parameter(name);
+    /* not declared when the first declare rejected the configured value */
+    if (has_parameter(name)) undeclare_parameter(name);
     declare_parameter(name, rclcpp::ParameterValue(static_cast<int64_t>(value)), d, true);
   } else {
     declare_parameter(name, rclcpp::ParameterValue(static_cast<int64_t>(value)), d);
@@ -1782,7 +1822,7 @@ void RobotDriver::setup_pro_fw_params() {
         "125 / value m/s (40 = 3.1 m/s). SP_SCALE max 5000 on FW 20007 (value >= 28.2), "
         "3000 on 20004..20006 (value >= 47). Open loop and host_closed_loop keep 50.";
     d.read_only = true;
-    pro_bytes_per_mps_ = declare_parameter("pro_bytes_per_mps", 0.0, d);
+    pro_bytes_per_mps_ = declare_number_("pro_bytes_per_mps", 0.0, d);
     const double lo = PRO_SP_SCALE_PER_BYTES_PER_MPS / 5000.0;
     const double hi = PRO_SP_SCALE_PER_BYTES_PER_MPS / 100.0;
     if (!std::isfinite(pro_bytes_per_mps_) || pro_bytes_per_mps_ < 0.0 ||
@@ -3174,7 +3214,14 @@ int main(int argc, char **argv) {
   // one callback group runs one callback at a time anyway; Jazzy's MultiThreadedExecutor can drop it for good (ros2/rclcpp#3240)
   rclcpp::executors::SingleThreadedExecutor executor;
 
-  auto rover_node = std::make_shared<RobotDriver>();
+  std::shared_ptr<RobotDriver> rover_node;
+  try {
+    rover_node = std::make_shared<RobotDriver>();
+  } catch (const std::exception &e) {
+    RCLCPP_FATAL(rclcpp::get_logger("roverrobotics"), "driver start-up failed: %s", e.what());
+    rclcpp::shutdown();
+    return 1;
+  }
   executor.add_node(rover_node);
 
   executor.spin();

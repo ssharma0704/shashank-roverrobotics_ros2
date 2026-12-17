@@ -44,7 +44,7 @@ def flat_names(params, prefix=''):
 
 def declared_parameters():
     src = DRIVER_SRC.read_text()
-    return set(re.findall(r'declare_(?:parameter|number_)\(\s*"([a-z0-9_.]+)"', src))
+    return set(re.findall(r'declare_(?:parameter|number_|positive_)\(\s*"([a-z0-9_.]+)"', src))
 
 
 def pro_firmware_tables():
