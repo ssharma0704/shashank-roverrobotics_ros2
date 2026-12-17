@@ -13,7 +13,7 @@ Mini2WDProtocolObject::Mini2WDProtocolObject(const char *device,
   robot_mode_ = robot_mode;
   // Clear status and apply angular scaling
   angular_scaling_params_ = angular_scale;
-  robotstatus_ = {0};
+  robotstatus_ = {};
   estop_ = false;
   motors_speeds_[LEFT_MOTOR] = MOTOR_NEUTRAL_;
   motors_speeds_[RIGHT_MOTOR] = MOTOR_NEUTRAL_;
@@ -54,6 +54,22 @@ Mini2WDProtocolObject::Mini2WDProtocolObject(const char *device,
   std::cerr << "protocol is running..." << std::endl;
 }
 
+Mini2WDProtocolObject::~Mini2WDProtocolObject() {
+  stop_threads_ = true;
+  if (write_to_robot_thread_.joinable()) write_to_robot_thread_.join();
+  if (motor_speed_update_thread_.joinable()) motor_speed_update_thread_.join();
+
+  /* the VESCs hold the last duty until their own timeout, so stop explicitly on exit */
+  motors_speeds_[LEFT_MOTOR] = MOTOR_NEUTRAL_;
+  motors_speeds_[RIGHT_MOTOR] = MOTOR_NEUTRAL_;
+  for (int burst = 0; burst < 3; burst++) {
+    send_motors_commands();
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  /* joins the reader, which calls back into this object */
+  comm_base_.reset();
+}
+
 void Mini2WDProtocolObject::load_persistent_params() {
   /* trim (aka curvature correction) */
   if (auto param = persistent_params_->read_param("trim")) {
@@ -90,30 +106,31 @@ void Mini2WDProtocolObject::send_estop(bool estop) {
   robotstatus_mutex_.unlock();
 }
 
-robotData Mini2WDProtocolObject::status_request() { return robotstatus_; }
+robotData Mini2WDProtocolObject::status_request() {
+  std::lock_guard<std::mutex> lock(robotstatus_mutex_);
+  return robotstatus_;
+}
 
-robotData Mini2WDProtocolObject::info_request() { return robotstatus_; }
+robotData Mini2WDProtocolObject::info_request() { return status_request(); }
 
 void Mini2WDProtocolObject::set_robot_velocity(double *controlarray) {
   robotstatus_mutex_.lock();
   robotstatus_.cmd_linear_vel = controlarray[0];
   robotstatus_.cmd_angular_vel = controlarray[1];
   robotstatus_.cmd_ts = std::chrono::duration_cast<std::chrono::milliseconds>(
-      std::chrono::system_clock::now().time_since_epoch());
+      std::chrono::steady_clock::now().time_since_epoch());
   robotstatus_mutex_.unlock();
 }
 
 void Mini2WDProtocolObject::motors_control_loop(int sleeptime) {
   float linear_vel_target, angular_vel_target, rpm_FL, rpm_FR, rpm_BL, rpm_BR;
-  std::chrono::milliseconds time_last =
-      std::chrono::duration_cast<std::chrono::milliseconds>(
-          std::chrono::system_clock::now().time_since_epoch());
   std::chrono::milliseconds time_from_msg;
+  auto last_stale_log = std::chrono::steady_clock::time_point();
 
-  while (true) {
+  while (!stop_threads_) {
     std::chrono::milliseconds time_now =
         std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch());
+            std::chrono::steady_clock::now().time_since_epoch());
 
     /* collect user commands and various status */
     robotstatus_mutex_.lock();
@@ -126,10 +143,43 @@ void Mini2WDProtocolObject::motors_control_loop(int sleeptime) {
     rpm_BL = 0; //robotstatus_.motor1_rpm / MOTOR_RPM_TO_WHEEL_RPM_RATIO_;
     rpm_BR = 0; //robotstatus_.motor2_rpm / MOTOR_RPM_TO_WHEEL_RPM_RATIO_;
     time_from_msg = robotstatus_.cmd_ts;
+    /* a VESC that stopped answering, or whose replies no longer parse */
+    int stale_vesc = 0;
+    long stale_ms = 0;
+    const auto steady_now = std::chrono::steady_clock::now();
+    const int ids[2] = {LEFT_MOTOR, RIGHT_MOTOR};
+    for (int i = 0; i < 2; i++) {
+      const long age = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           steady_now - status_ts_[i]).count();
+      if (age > STATUS_STALE_MS_ && age > stale_ms) {
+        stale_vesc = ids[i];
+        stale_ms = age;
+      }
+    }
+    robotstatus_.stale_vesc = static_cast<unsigned short int>(stale_vesc);
+    const long cmd_age = (time_now - time_from_msg).count();
+    robotstatus_.cmd_age_ms = static_cast<float>(cmd_age > 100000 ? 100000 : cmd_age);
+    if (estop_) {
+      robotstatus_.motion_blocked = MOTION_SOFT_ESTOP;
+    } else if (stale_vesc) {
+      robotstatus_.motion_blocked = MOTION_VESC_STALE;
+    } else if (cmd_age > CONTROL_LOOP_TIMEOUT_MS_) {
+      robotstatus_.motion_blocked = MOTION_CMD_TIMEOUT;
+    } else {
+      robotstatus_.motion_blocked = MOTION_OK;
+    }
     robotstatus_mutex_.unlock();
 
+    if (stale_vesc && steady_now - last_stale_log > std::chrono::seconds(2)) {
+      std::cerr << "VESC " << stale_vesc << " feedback stale ("
+                << (stale_ms > 100000 ? std::string("none received")
+                                      : std::to_string(stale_ms) + " ms")
+                << "): holding all motors stopped" << std::endl;
+      last_stale_log = steady_now;
+    }
+
     /* compute motion targets if no estop and data is not stale */
-    if (!estop_ &&
+    if (!estop_ && !stale_vesc &&
         (time_now - time_from_msg).count() <= CONTROL_LOOP_TIMEOUT_MS_) {
       /* compute motion targets (not using duty cycle input ATM) */
       auto duty_cycles = skid_control_->runMotionControl(
@@ -154,8 +204,10 @@ void Mini2WDProtocolObject::motors_control_loop(int sleeptime) {
       send_motors_commands();
     } else {
       /* COMMAND THE ROBOT TO STOP */
-      auto duty_cycles = skid_control_->runMotionControl(
+      skid_control_->runMotionControl(
           {0, 0}, {0, 0, 0, 0}, {rpm_FL, rpm_FR, rpm_BL, rpm_BR});
+      /* leave the stop with no leftover duty or integral */
+      skid_control_->resetStopState();
       auto velocities = skid_control_->getMeasuredVelocities(
           {rpm_FL, rpm_FR, rpm_BL, rpm_BR});
 
@@ -173,156 +225,29 @@ void Mini2WDProtocolObject::motors_control_loop(int sleeptime) {
 }
 
 void Mini2WDProtocolObject::unpack_comm_response(std::vector<uint8_t> robotmsg) {
-  static std::vector<uint8_t> msgqueue;
-  robotstatus_mutex_.lock();
-  msgqueue.insert(msgqueue.end(), robotmsg.begin(),
-                  robotmsg.end());  // insert robotmsg to msg list
-
-  // valid msg check
-  int msg_size = msgqueue[1] + 4;
-  if (msgqueue.size() >= msg_size && msgqueue[0] == START_BYTE_ &&
-      msgqueue[msg_size] == STOP_BYTE_) {
-    int payload_index = 3;
-    int16_t v16;
-    int32_t v32;
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    vesc_fet_temp_ = static_cast<double>(v16) / 10.0;
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    vesc_motor_temp_ = static_cast<double>(v16) / 10.0;
-    v32 = static_cast<int32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_all_motor_current_ = static_cast<float>(v32) / 100.0;
-    v32 = static_cast<int32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_all_input_current_ = static_cast<float>(v32) / 100.0;
-    v32 = static_cast<int32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_id_ = static_cast<float>(v32) / 100.0;
-    v32 = static_cast<int32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_iq_ = static_cast<float>(v32) / 100.0;
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    vesc_duty_ = static_cast<double>(v16) / 1000.0;
-    v32 = static_cast<int32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_rpm_ = static_cast<int32_t>(v32);
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    vesc_v_in_ = static_cast<double>(v16) / 10.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_amp_hours_ = static_cast<double>(v32) / 10000.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_amp_hours_charged_ = static_cast<double>(v32) / 10000.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_watt_hours_ = static_cast<double>(v32) / 10000.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_watt_hours_charged_ = static_cast<double>(v32) / 10000.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_tach_ = static_cast<double>(v32);
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_tach_abs_ = static_cast<double>(v32);
-    vesc_fault_ = static_cast<uint8_t>(msgqueue[++payload_index]);
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    vesc_pid_pos_ = static_cast<double>(v32) / 1000000.0;
-    vesc_dev_id_ = static_cast<uint8_t>(msgqueue[++payload_index]);
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    double temp1 = static_cast<double>(v16) / 10.0;
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    double temp2 = static_cast<double>(v16) / 10.0;
-    v16 = static_cast<int16_t>(
-        (static_cast<uint16_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint16_t>(msgqueue[++payload_index]));
-    double temp3 = static_cast<double>(v16) / 10.0;
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    double reset_avg_vd = static_cast<double>(v32);
-    v32 = static_cast<uint32_t>(
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 24) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 16) +
-        (static_cast<uint32_t>(msgqueue[++payload_index]) << 8) +
-        static_cast<uint32_t>(msgqueue[++payload_index]));
-    double reset_avg_vq = static_cast<double>(v32);
-    std::cerr << std::flush;
-    msgqueue.clear();
-    // msgqueue.resize(0);
-    if (vesc_dev_id_ == LEFT_MOTOR) {
-      robotstatus_.motor1_id = vesc_dev_id_;
-      robotstatus_.motor1_current = vesc_all_input_current_;
-      robotstatus_.motor1_rpm = vesc_rpm_;
-      robotstatus_.motor1_temp = vesc_motor_temp_;
-      robotstatus_.motor1_mos_temp = vesc_fet_temp_;
-    } else if (vesc_dev_id_ == RIGHT_MOTOR) {
-      robotstatus_.motor2_id = vesc_dev_id_;
-      robotstatus_.motor2_current = vesc_all_input_current_;
-      robotstatus_.motor2_rpm = vesc_rpm_;
-      robotstatus_.motor2_temp = vesc_motor_temp_;
-      robotstatus_.motor2_mos_temp = vesc_fet_temp_;
+  std::lock_guard<std::mutex> lock(robotstatus_mutex_);
+  frame_parser_.push(robotmsg, [this](const std::vector<uint8_t> &payload) {
+    vesc_uart::Values v;
+    if (!vesc_uart::decode_values(payload, v)) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (v.vesc_id == LEFT_MOTOR) {
+      status_ts_[0] = now;
+      robotstatus_.motor1_id = v.vesc_id;
+      robotstatus_.motor1_current = v.input_current;
+      robotstatus_.motor1_rpm = v.erpm;
+      robotstatus_.motor1_temp = v.motor_temp;
+      robotstatus_.motor1_mos_temp = v.fet_temp;
+    } else if (v.vesc_id == RIGHT_MOTOR) {
+      status_ts_[1] = now;
+      robotstatus_.motor2_id = v.vesc_id;
+      robotstatus_.motor2_current = v.input_current;
+      robotstatus_.motor2_rpm = v.erpm;
+      robotstatus_.motor2_temp = v.motor_temp;
+      robotstatus_.motor2_mos_temp = v.fet_temp;
     }
-    robotstatus_.battery1_voltage = vesc_v_in_;
-    robotstatus_.battery1_fault_flag = 0;
-    robotstatus_.battery2_voltage = 0;
-    robotstatus_.battery1_temp = 0;
-    robotstatus_.battery2_temp = 0;
-    robotstatus_.battery1_current = vesc_all_input_current_;
-    robotstatus_.battery2_current = 0;
-    robotstatus_.battery1_SOC = 0;
+    /* the fields this robot does not have stay at their initial zero */
+    robotstatus_.battery1_voltage = v.input_voltage;
+    robotstatus_.battery1_current = v.input_current;
     if(robotstatus_.battery1_voltage >= 16.5) {
       robotstatus_.battery1_SOC = 100;
     } else if (robotstatus_.battery1_voltage <= 13.5){
@@ -330,51 +255,14 @@ void Mini2WDProtocolObject::unpack_comm_response(std::vector<uint8_t> robotmsg) 
     } else {
       robotstatus_.battery1_SOC = 33.3333 * robotstatus_.battery1_voltage - 450;
     }
-    robotstatus_.battery2_SOC = 0;
-    robotstatus_.battery1_fault_flag = 0;
-    robotstatus_.battery2_fault_flag = 0;
-    robotstatus_.motor3_rpm = 0;
-    robotstatus_.motor3_current = 0;
-    robotstatus_.motor3_temp = 0;
-    robotstatus_.motor3_mos_temp = 0;
-    robotstatus_.motor4_id = 0;
-    robotstatus_.motor4_rpm = 0;
-    robotstatus_.motor4_current = 0;
-    robotstatus_.motor4_temp = 0;
-    robotstatus_.motor4_mos_temp = 0;
-    robotstatus_.robot_guid = 0;
-    robotstatus_.robot_firmware = 0;
-    robotstatus_.robot_fault_flag = vesc_fault_;
-    robotstatus_.robot_fan_speed = 0;
-    robotstatus_.robot_speed_limit = 0;
-  } else if (msgqueue.size() > msg_size && msgqueue[0] != START_BYTE_) {
-    int start_byte_index = 0;
-    // !Did not find valid start byte in buffer
-    while (msgqueue[start_byte_index] != START_BYTE_ &&
-           start_byte_index < msgqueue.size())
-      start_byte_index++;
-    if (start_byte_index >= msgqueue.size()) {
-      msgqueue.clear();
-      return;
-    } else {
-      // !Reconstruct the vector so that the start byte is at the 0 position
-      std::vector<uint8_t> temp;
-      for (int x = start_byte_index; x < msgqueue.size(); x++) {
-        temp.push_back(msgqueue[x]);
-      }
-      msgqueue.clear();
-      msgqueue.resize(0);
-      msgqueue = temp;
-      temp.clear();
-    }
-  }
-  robotstatus_mutex_.unlock();
+    robotstatus_.robot_fault_flag = v.fault;
+  });
 }
 
 bool Mini2WDProtocolObject::is_connected() { return comm_base_->is_connected(); }
 
 int Mini2WDProtocolObject::cycle_robot_mode() {
-  robotmode_num_ = ++robotmode_num_ % (ROBOT_MODES_);
+  robotmode_num_ = (robotmode_num_ + 1) % ROBOT_MODES_;
 
   switch (robotmode_num_) {
     case Control::OPEN_LOOP:
@@ -414,7 +302,7 @@ void Mini2WDProtocolObject::register_comm_base(const char *device) {
 }
 
 void Mini2WDProtocolObject::send_getvalues_command(int sleeptime) {
-  while (true) {
+  while (!stop_threads_) {
     if (comm_type_ == "serial") {
       unsigned char *payloadptr;
       uint16_t crc;
@@ -512,13 +400,7 @@ void Mini2WDProtocolObject::send_motors_commands() {
   comm_base_->write_to_device(write_buffer);
   robotstatus_mutex_.unlock();
 }
-unsigned short Mini2WDProtocolObject::crc16(unsigned char *buf,
-                                          unsigned int len) {
-  unsigned int i;
-  unsigned short cksum = 0;
-  for (i = 0; i < len; i++) {
-    cksum = crc16_tab[(((cksum >> 8) ^ *buf++) & 0xFF)] ^ (cksum << 8);
-  }
-  return cksum;
+unsigned short Mini2WDProtocolObject::crc16(unsigned char *buf, unsigned int len) {
+  return vesc_uart::crc16(buf, len);
 }
 }  // namespace RoverRobotics

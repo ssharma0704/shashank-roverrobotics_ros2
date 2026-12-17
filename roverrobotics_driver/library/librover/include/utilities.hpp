@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -12,6 +13,11 @@
 #include <mutex>
 
 namespace Utilities {
+/* where the trim is stored; the working directory when HOME is not set */
+inline std::string robot_param_path() {
+  const char *home = std::getenv("HOME");
+  return std::string(home ? home : ".") + "/robot.config";
+}
 /* classes */
 class PersistentParams;
 }  // namespace Utilities
