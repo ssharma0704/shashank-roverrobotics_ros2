@@ -24,13 +24,13 @@ RIGHT_JOY_VERT:
   offset: 0
 RIGHT_TRIGGER:
   type: axis
-  index: 2
+  index: 5
   exclusion: [0.0, 1.0]
   scale: -1
   offset: 0
 LEFT_TRIGGER:
   type: axis
-  index: 5
+  index: 2
   exclusion: [0.0, 1.0]
   scale: 1
 DPAD_HORIZ:
