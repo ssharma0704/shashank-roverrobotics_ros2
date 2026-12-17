@@ -121,7 +121,7 @@ class TwistTopic:
         elif param is None:
             return float(0)
         else:
-            self._node.get_logger().warn(f'Parameter "%s." should be numeric or None.' % str(param))
+            self._node.get_logger().warning(f'Parameter "%s." should be numeric or None.' % str(param))
             return float(0)
 
     def _flipper_effort(self, controller: Controller):

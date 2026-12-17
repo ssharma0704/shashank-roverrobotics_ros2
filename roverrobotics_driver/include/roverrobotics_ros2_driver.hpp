@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tf2/LinearMath/Quaternion.h>
+#include <tf2/LinearMath/Quaternion.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -42,7 +42,7 @@ namespace rover_rolling_mean = rcppmath;
 #include "std_msgs/msg/empty.hpp"
 #include "std_srvs/srv/trigger.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/transform_broadcaster.hpp"
 
 // #include <librover/status_data.hpp>
 using namespace std::chrono_literals;

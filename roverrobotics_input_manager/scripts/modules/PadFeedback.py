@@ -408,7 +408,7 @@ class PadFeedback:
 
     def _warn(self, message):
         if not self._warned:
-            self._logger.warn(message)
+            self._logger.warning(message)
             self._warned = True
 
     def _drop(self):
@@ -448,7 +448,7 @@ class PadFeedback:
                 if self._last_buf is None and self._sysfs:
                     # it never accepted a single report: not the pad we took it for
                     self._bad.add(self._sysfs)
-                    self._logger.warn(f'pad feedback: {self._path} rejected the '
+                    self._logger.warning(f'pad feedback: {self._path} rejected the '
                                       f'{self._model} report; falling back to rumble only')
                 self._drop()      # unplugged or the link dropped: rediscover
                 continue

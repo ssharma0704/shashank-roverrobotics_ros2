@@ -42,7 +42,7 @@ class PadHeartbeat:
                 fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
             except OSError as e:
                 if not self._warned:
-                    self._logger.warn(f'pad heartbeat off: cannot read {path} ({e.strerror}); '
+                    self._logger.warning(f'pad heartbeat off: cannot read {path} ({e.strerror}); '
                                       'stale stick input will not be detected')
                     self._warned = True
                 time.sleep(2.0)

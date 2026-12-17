@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, humble, jazzy]
+    branches: [main, humble, jazzy, lyrical]
   pull_request:
-    branches: [main, humble, jazzy]
+    branches: [main, humble, jazzy, lyrical]
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    container: ros:${{ (github.base_ref || github.ref_name) == 'jazzy' && 'jazzy' || 'humble' }}-ros-base
+    container: ros:${{ contains(fromJSON('["jazzy", "lyrical"]'), github.base_ref || github.ref_name) && (github.base_ref || github.ref_name) || 'humble' }}-ros-base
     defaults:
       run:
         shell: bash
