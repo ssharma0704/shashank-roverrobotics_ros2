@@ -318,6 +318,18 @@ def test_after_link_loss_held_stick_is_ignored_until_reset(mapper):
     assert rec['/cmd_vel'].sent[-1].linear.x > 0
 
 
+def test_estop_button_works_after_link_loss_before_reset(mapper):
+    m, rec, joy = mapper
+    m._pad = FakeHeartbeat(1.0)
+    m._check_pad()
+    m._pad = FakeHeartbeat(0.01)         # link back, reset not pressed
+    n = len(rec['/cmd_vel'].sent)
+    joy(A=1, LEFT_JOY_VERT=1.0)           # e-stop button with the stick held
+    assert len(rec['/soft_estop/trigger'].sent) == 1
+    assert m._pad_stale
+    assert len(rec['/cmd_vel'].sent) == n
+
+
 def test_reset_press_while_link_still_stale_does_not_rearm(mapper):
     m, rec, joy = mapper
     m._pad = FakeHeartbeat(1.0)

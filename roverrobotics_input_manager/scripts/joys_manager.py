@@ -98,6 +98,7 @@ class Mapper(Node):
         if self._pad_stale:
             age = self._pad.age()
             if age is None or age > PAD_STALE_S or not self._rearm_pressed():
+                self._publish_estop_trigger()
                 return
             self._pad_stale = False
             self.get_logger().info('pad link back and reset pressed: driving re-enabled')
@@ -314,6 +315,16 @@ class Mapper(Node):
         for topic in self._topics._topics.values():
             if isinstance(topic, TwistTopic):
                 topic._publisher.publish(Twist())
+
+    def _publish_estop_trigger(self):
+        # only driving is held back while the pad is stale: the e-stop button must
+        # always work, the robot may be moving under Nav2 or another source
+        for topic in self._topics._topics.values():
+            if isinstance(topic, BoolTopic) and topic.topic.rstrip('/').endswith('trigger'):
+                try:
+                    topic.publish(self._controller)
+                except KeyError:
+                    pass
 
     def _rearm_pressed(self):
         # whatever button the config binds to the e-stop reset re-arms the pad path
