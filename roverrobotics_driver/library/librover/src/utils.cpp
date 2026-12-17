@@ -8,23 +8,23 @@ OdomControl::OdomControl()
       MOTOR_MIN_VEL_(0),
       MOTOR_DEADBAND_(9),
       MAX_ACCEL_CUTOFF_(5.0),
+      use_control_(false),
+      at_max_motor_speed_(false),
+      at_min_motor_speed_(false),
+      stop_integrating_(false),
       fs_(nullptr),
       K_P_(0),
       K_I_(0),
       K_D_(0),
-      velocity_filtered_history_(5, 0),
-      velocity_history_(3, 0),
-      use_control_(false),
-      skip_measurement_(false),
-      at_max_motor_speed_(false),
-      at_min_motor_speed_(false),
-      stop_integrating_(false),
-      velocity_error_(0),
       integral_error_(0),
       differential_error_(0),
+      velocity_error_(0),
       velocity_commanded_(0),
       velocity_measured_(0),
-      measured_vel_(0) {}
+      measured_vel_(0),
+      velocity_filtered_history_(5, 0),
+      velocity_history_(3, 0),
+      skip_measurement_(false) {}
 
 OdomControl::OdomControl(bool use_control, PidGains pid_gains, double max,
                          double min, std::ofstream* fs)
@@ -32,23 +32,23 @@ OdomControl::OdomControl(bool use_control, PidGains pid_gains, double max,
       MOTOR_MIN_VEL_(min),
       MOTOR_DEADBAND_(9),
       MAX_ACCEL_CUTOFF_(5.0),
+      use_control_(use_control),
+      at_max_motor_speed_(false),
+      at_min_motor_speed_(false),
+      stop_integrating_(false),
       fs_(fs),
       K_P_(pid_gains.Kp),
       K_I_(pid_gains.Ki),
       K_D_(pid_gains.Kd),
-      velocity_filtered_history_(5, 0),
-      velocity_history_(3, 0),
-      use_control_(use_control),
-      skip_measurement_(false),
-      at_max_motor_speed_(false),
-      at_min_motor_speed_(false),
-      stop_integrating_(false),
-      velocity_error_(0),
       integral_error_(0),
       differential_error_(0),
+      velocity_error_(0),
       velocity_commanded_(0),
       velocity_measured_(0),
-      measured_vel_(0) {
+      measured_vel_(0),
+      velocity_filtered_history_(5, 0),
+      velocity_history_(3, 0),
+      skip_measurement_(false) {
   if (fs_ != nullptr && fs_->is_open()) {
     *fs_ << "time,Kp,Ki,Kd,error,integral_error,differential_error,error_"
             "filtered,meas_vel,filt_vel,cmd_vel,dt,motor_cmd\n";
@@ -62,36 +62,29 @@ OdomControl::OdomControl(bool use_control, PidGains pid_gains, double max,
       MOTOR_MIN_VEL_(min),
       MOTOR_DEADBAND_(9),
       MAX_ACCEL_CUTOFF_(5.0),
+      use_control_(use_control),
+      at_max_motor_speed_(false),
+      at_min_motor_speed_(false),
+      stop_integrating_(false),
       fs_(nullptr),
       K_P_(pid_gains.Kp),
       K_I_(pid_gains.Ki),
       K_D_(pid_gains.Kd),
-      velocity_filtered_history_(5, 0),
-      velocity_history_(3, 0),
-      use_control_(use_control),
-      skip_measurement_(false),
-      at_max_motor_speed_(false),
-      at_min_motor_speed_(false),
-      stop_integrating_(false),
-      velocity_error_(0),
       integral_error_(0),
       differential_error_(0),
+      velocity_error_(0),
       velocity_commanded_(0),
       velocity_measured_(0),
-      measured_vel_(0) {}
+      measured_vel_(0),
+      velocity_filtered_history_(5, 0),
+      velocity_history_(3, 0),
+      skip_measurement_(false) {}
 
 double OdomControl::run(double commanded_vel, double measured_vel, double dt,
-                        int firmwareBuildNumber) {
+                        int /*firmwareBuildNumber*/) {
   velocity_commanded_ = commanded_vel;
 
   velocity_measured_ = measured_vel;
-
-  /*
-  Truncate the last two digits of the firmware version number,
-  which returns in the format aabbcc. We divide by 100 to truncate
-  cc since we don't care about the PATCH field of semantic versioning
-  */
-  int firmwareBuildNumberTrunc = firmwareBuildNumber / 100;
 
   // If stopping, stop now when velocity has slowed.
   if ((commanded_vel == 0.0) && (fabs(measured_vel) < 0.3)) {
@@ -144,7 +137,7 @@ double OdomControl::PID(double error, double dt) {
   return pid_val;
 }
 
-double OdomControl::D(double error, double dt) {
+double OdomControl::D(double /*error*/, double dt) {
   differential_error_ =
       (velocity_filtered_history_[0] - velocity_filtered_history_[1]) / dt;
   return K_D_ * differential_error_;
