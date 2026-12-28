@@ -47,7 +47,7 @@ struct RobotGeometry {
 
 std::vector<RobotGeometry> canRobots() {
   std::vector<RobotGeometry> robots;
-  for (const char *name : {"max_130", "max_150", "mega", "mini", "miti", "miti_65"}) {
+  for (const char *name : {"max_130", "max_150", "mega", "mini", "miti"}) {
     const std::string path = std::string(CONFIG_DIR) + "/" + name + "_config.yaml";
     auto n = readNumbers(path);
     if (!n.count("wheel_radius") || !n.count("wheel_base")) {
@@ -66,7 +66,7 @@ std::vector<RobotGeometry> canRobots() {
 
 }  // namespace
 
-TEST(Kinematics, AllCanRobotConfigsFound) { EXPECT_EQ(canRobots().size(), 6u); }
+TEST(Kinematics, AllCanRobotConfigsFound) { EXPECT_EQ(canRobots().size(), 5u); }
 
 TEST(Kinematics, StraightLineRpmMatchesWheelCircumference) {
   for (const auto &r : canRobots()) {

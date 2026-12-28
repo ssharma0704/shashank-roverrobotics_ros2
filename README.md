@@ -142,8 +142,7 @@ colcon build
 | Robot | Simulation | Real robot |
 | --- | --- | --- |
 | Mini | ✅ | ⏳ |
-| Mini 2WD | ✅ drive only (the model has no LiDAR or IMU) | ⏳ |
-| MITI, MITI 65, MITI Neo | ✅ | ⏳ |
+| MITI, MITI Neo | ✅ | ⏳ |
 | MAX 130, MAX 150 | ✅ | ⏳ |
 | MAX 130 Neo, MAX 150 Neo | ✅ drive only (the models have no LiDAR or IMU) | ⏳ |
 | MEGA | ✅ | ⏳ |
@@ -171,9 +170,10 @@ Differences from ``jazzy``: Nav2 is set to keep publishing plain ``Twist`` on ``
 
 The ``robot_localization`` filter is a lifecycle node on Lyrical, so ``robot_localizer.launch.py`` starts it with ``autostart``. If you launch ``ekf_node`` yourself, configure and activate it, or there is no ``odometry/filtered`` and no ``odom`` -> ``base_link`` transform.
 
+The Mini 2WD and the MITI 65 are not supported on Lyrical. Their models, configs and launch files, and the Mini 2WD driver, were removed.
+
 Known issues:
 
-- **Mini 2WD:** the reported speed and distance are half of the wheel speed the driver controls to. One of the two is wrong by a factor of 2, and it takes a measured run on a robot to tell which.
 - **Nav2 footprint:** ``nav2_params.yaml`` has one footprint, 0.55 x 0.46 m, for every robot. Set ``footprint`` in both costmaps to your robot's size before navigating with a larger one.
 - **Rover Land:** the simulator publishes ``odom`` -> ``base_link`` itself, on top of the filter's. Turn that off in the simulator when you run SLAM or Nav2 against it.
 
@@ -258,7 +258,7 @@ If you did not install the service, start the robot by hand instead, and keep th
 ros2 launch roverrobotics_driver <robot>_teleop.launch.py
 ```
 
-Replace ``<robot>`` with ``mini``, ``miti``, ``max``, ``mega``, ``pro``, ``zero``, ``mini_2wd`` or ``miti_65``.
+Replace ``<robot>`` with ``mini``, ``miti``, ``max``, ``mega``, ``pro`` or ``zero``.
 
 ### Step 4: Change a setting
 
@@ -375,7 +375,7 @@ Source your workspace and launch your robot via:
 ```bash
 ros2 launch roverrobotics_driver <robot>.launch.py
 ```
-*Valid ``<robot>`` options are: ``zero, pro, mini, mini_2wd, miti, miti_65, max, mega``*
+*Valid ``<robot>`` options are: ``zero, pro, mini, miti, max, mega``*
 
 Alternatively,
 You may launch with a teleop node which will try to connect to a joystick:
@@ -475,7 +475,7 @@ Confirm with ``ip -br link``, which should list ``rovercan``.
 
 | Parameter | Description |
 | --- | --- |
-| ``robot_type`` | Robot model: ``zero``, ``pro``, ``mini``, ``mini_2wd``, ``miti``, ``max``, ``mega``. |
+| ``robot_type`` | Robot model: ``zero``, ``pro``, ``mini``, ``miti``, ``max``, ``mega``. |
 | ``comm_type`` | ``can`` or ``serial``. |
 | ``device_port`` | CAN interface or serial device. All CAN configs ship with ``rovercan``, the persistent name given to the USB-CAN adapter by the udev rule that ``setup_rover.sh`` installs. See the note below if you are building manually. |
 
@@ -764,7 +764,7 @@ One entry per driven wheel, named after the URDF joints ``fl_wheel_to_chassis``,
 
 ``position`` is integrated from ``velocity`` inside the driver rather than read from the VESC tachometer, so it accumulates drift and any lost CAN frame is lost distance. Use ``velocity`` when you want an instantaneous measurement, for example when balancing wheel trims.
 
-Only robots with four driven wheels publish this (Mini, MITI, MAX, MEGA). The Rover Pro, Zero and Mini 2WD have different joints in their URDFs and are not covered.
+Only robots with four driven wheels publish this (Mini, MITI, MAX, MEGA). The Rover Pro and Zero have different joints in their URDFs and are not covered.
 
 ### `/odometry/wheels` (`nav_msgs/Odometry`)
 
@@ -1477,7 +1477,7 @@ Our ROS2 packages now implement URDF setups for all Rover Robots! The ``roverrob
 ```bash
 ros2 launch roverrobotics_description display_<robot>.launch.py
 ```
-*Valid ``<robot>`` options are: ``2wd_rover, 4wd_rover, flipper, mini, mini_2wd, miti, miti_65, max, mega``*
+*Valid ``<robot>`` options are: ``2wd_rover, 4wd_rover, flipper, mini, miti, max, mega``*
 
 The 2wd_rover and 4wd_rover replace the Rover Zero and Rover Pro since they have the same footprint. The 2wd_rover implements our chassis with two driven front wheels and two rear casters and the 4wd_rover implements our chassis with 4 driven wheels in a skid steer configuration.
 

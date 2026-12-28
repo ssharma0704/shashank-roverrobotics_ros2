@@ -15,9 +15,9 @@ DESCRIPTION = PKG.parent / 'roverrobotics_description'
 ROBOT_CONFIGS = sorted(CONFIG.glob('*_config.yaml'))
 ROBOT_CONFIGS = [p for p in ROBOT_CONFIGS
                  if 'roverrobotics_driver' in (yaml.safe_load(p.read_text()) or {})]
-CAN_ROBOTS = {'max_130', 'max_150', 'mega', 'mini', 'miti', 'miti_65'}
+CAN_ROBOTS = {'max_130', 'max_150', 'mega', 'mini', 'miti'}
 
-ROBOT_TYPES = {'pro', 'zero2', 'mini_2wd', 'mini', 'miti', 'max', 'mega'}
+ROBOT_TYPES = {'pro', 'zero2', 'mini', 'miti', 'max', 'mega'}
 CONTROL_MODES = {'TRACTION_CONTROL', 'INDEPENDENT_WHEEL', 'closed_loop', 'OPEN_LOOP'}
 # the Rover Pro has its own three modes (control_mode in pro_config.yaml), and auto
 # (firmware_closed_loop on FW 20009, open_loop on older firmware)
@@ -81,7 +81,7 @@ def declared():
 
 
 def test_robot_configs_found():
-    assert {robot_id(p) for p in ROBOT_CONFIGS} >= CAN_ROBOTS | {'pro', 'zero', 'mini_2wd'}
+    assert {robot_id(p) for p in ROBOT_CONFIGS} >= CAN_ROBOTS | {'pro', 'zero'}
 
 
 @pytest.mark.parametrize('path', sorted(CONFIG.rglob('*.yaml')), ids=lambda p: str(p.relative_to(CONFIG)))

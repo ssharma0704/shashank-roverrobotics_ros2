@@ -162,7 +162,7 @@ TEST(MotionControlStop, BrakeBandStopNeverDrivesARollingWheelBackwards) {
   EXPECT_GE(worstReverseDutyOnStop(Setup::BrakeBand), 0.0f);
 }
 
-// Disabled: fails without brake band or feedforward (mega, mini, miti_65)
+// Disabled: fails without brake band or feedforward (mega, mini)
 TEST(MotionControlStop, DISABLED_PlainStopNeverDrivesARollingWheelBackwards) {
   EXPECT_GE(worstReverseDutyOnStop(Setup::Plain), 0.0f);
 }

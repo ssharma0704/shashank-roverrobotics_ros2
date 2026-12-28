@@ -1,4 +1,4 @@
-// VESC serial framing, and the two robots that use it against a fake VESC pair on a pty
+// VESC serial framing, and the Zero that uses it against a fake VESC pair on a pty
 #include <gtest/gtest.h>
 
 #include <fcntl.h>
@@ -17,7 +17,6 @@
 #include <thread>
 #include <vector>
 
-#include "protocol_mini_2wd_serial.hpp"
 #include "protocol_zero_2.hpp"
 #include "vesc_uart.hpp"
 
@@ -233,8 +232,7 @@ class SerialRobot : public ::testing::Test {
   std::unique_ptr<Robot> robot_;
 };
 
-using Robots = ::testing::Types<RoverRobotics::Zero2ProtocolObject,
-                                RoverRobotics::Mini2WDProtocolObject>;
+using Robots = ::testing::Types<RoverRobotics::Zero2ProtocolObject>;
 TYPED_TEST_SUITE(SerialRobot, Robots);
 
 TYPED_TEST(SerialRobot, DrivesBothWheels) {

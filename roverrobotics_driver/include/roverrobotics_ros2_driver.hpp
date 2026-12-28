@@ -14,7 +14,6 @@
 #include "pro_diagnostics.hpp"
 #include "command_holds.hpp"
 #include "protocol_zero_2.hpp"
-#include "protocol_mini_2wd_serial.hpp"
 #include "differential_robot.hpp"
 #include "global_error_constants.hpp"
 

@@ -47,7 +47,6 @@ add_executable(roverrobotics_driver
   library/librover/src/vesc_uart.cpp
   library/librover/src/utilities.cpp
   library/librover/src/protocol_zero_2.cpp
-  library/librover/src/protocol_mini_2wd_serial.cpp
   library/librover/src/differential_robot.cpp)
 
 #target_link_libraries(roverrobotics_driver librover)
@@ -108,12 +107,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_configs test/test_configs.py
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
-  # VESC serial framing, and Zero 2 / Mini 2WD against a fake VESC pair on a pty
+  # VESC serial framing, and Zero 2 against a fake VESC pair on a pty
   ament_add_gtest(test_vesc_uart
     test/test_vesc_uart.cpp
     library/librover/src/vesc_uart.cpp
     library/librover/src/protocol_zero_2.cpp
-    library/librover/src/protocol_mini_2wd_serial.cpp
     library/librover/src/control.cpp
     library/librover/src/comm_serial.cpp
     library/librover/src/comm_can.cpp
