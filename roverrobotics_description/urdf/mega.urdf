@@ -12,6 +12,8 @@
     <!-- You can always link them elsewhere if you wish by editing accessories/<sensor>.urdf -->
     <xacro:property name="payload_z_offset" value="0.193" />
     <xacro:include filename="$(find roverrobotics_description)/urdf/accessories/mega_payload.urdf" />
+    <!-- the MEGA payload is 0.176 tall: at the default height the LiDAR sits inside it and sees only the robot -->
+    <xacro:property name="lidar_z_offset" value="0.196" />
     <xacro:include filename="$(find roverrobotics_description)/urdf/accessories/rplidar_s2.urdf" />
     <xacro:include filename="$(find roverrobotics_description)/urdf/accessories/imu.urdf" />
 

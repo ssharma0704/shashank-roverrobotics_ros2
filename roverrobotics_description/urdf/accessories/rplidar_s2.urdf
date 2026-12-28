@@ -1,4 +1,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rplidar_s2">
+
+    <!-- height above payload_link; a robot with a taller payload sets it before including this file -->
+    <xacro:property name="lidar_z_offset" default="0.145" />
     
     <link name="lidar_link">
         <visual>
@@ -20,7 +23,7 @@
     <joint name="lidar_to_payload" type="fixed">
         <parent link="payload_link"/>
         <child link="lidar_link"/>
-        <origin xyz="0.174 0 0.145" rpy="0 0 3.1415"/>
+        <origin xyz="0.174 0 ${lidar_z_offset}" rpy="0 0 3.1415"/>
     </joint>
 
     <gazebo reference="lidar_link">
