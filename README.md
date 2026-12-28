@@ -159,15 +159,23 @@ colcon build
 | --- | --- |
 | Build (Ubuntu 26.04, amd64) | ✅ no warnings with the default flags |
 | Unit tests, including the driver against simulated motor controllers | ✅ |
-| Nav2 with SLAM Toolbox | ✅ in simulation: a Mini mapped a maze and Nav2 reported two goals reached; its true position was up to 0.5 m off, not tuned yet |
-| Nav2 in a saved map | ⏳ |
-| PS4 and PS5 controllers | ⏳ |
+| Nav2 with SLAM Toolbox | ✅ in simulation: a Mini and a MEGA mapped a maze and reached three goals each, 0.30 to 0.33 m from the target (the goal tolerance is 0.35 m), with the map position within 2 cm of the true one. ⏳ on a robot |
+| Nav2 in a saved map | ✅ in simulation: a Mini reached the same three goals. ⏳ on a robot |
+| PS4 and PS5 controllers | ✅ stick, stop and reset mapping with simulated input. ⏳ with a real controller |
 | BNO055 IMU, GPS, RealSense, SICK multiScan | ⏳ |
 | RPLIDAR S2 | ❌ no ``rplidar_ros`` package for Lyrical yet; build it from source (⏳) |
 | NVIDIA Jetson (arm64) | ⏳ |
 | Install scripts | ⏳ |
 
 Differences from ``jazzy``: Nav2 is set to keep publishing plain ``Twist`` on ``/cmd_vel`` (``enable_stamped_cmd_vel: false``), which is what the driver reads. If you use your own Nav2 parameters, keep that line, or the robot will not move.
+
+The ``robot_localization`` filter is a lifecycle node on Lyrical, so ``robot_localizer.launch.py`` starts it with ``autostart``. If you launch ``ekf_node`` yourself, configure and activate it, or there is no ``odometry/filtered`` and no ``odom`` -> ``base_link`` transform.
+
+Known issues:
+
+- **Mini 2WD:** the reported speed and distance are half of the wheel speed the driver controls to. One of the two is wrong by a factor of 2, and it takes a measured run on a robot to tell which.
+- **Nav2 footprint:** ``nav2_params.yaml`` has one footprint, 0.55 x 0.46 m, for every robot. Set ``footprint`` in both costmaps to your robot's size before navigating with a larger one.
+- **Rover Land:** the simulator publishes ``odom`` -> ``base_link`` itself, on top of the filter's. Turn that off in the simulator when you run SLAM or Nav2 against it.
 
 
 
