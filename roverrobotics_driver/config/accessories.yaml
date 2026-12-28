@@ -57,7 +57,7 @@ bno055:
 
 # u-blox GPS (ZED-F9P) Settings
 # Runs as its own service, rover-ublox.service (setup_rover.sh --with-gps), not with the robot launch,
-# so a GPS that drops out never stops the robot. Needs ros-jazzy-ublox-gps.
+# so a GPS that drops out never stops the robot. Needs ros-<distro>-ublox-gps.
 ublox_gps_node:
   ros__parameters:
     active: false                       # true to start the GPS (then: colcon build, sudo systemctl restart rover-ublox)

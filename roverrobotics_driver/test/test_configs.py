@@ -225,3 +225,44 @@ def test_launch_file_references_exist(path):
         elif name.name not in known_configs:
             missing.append(ref)
     assert not missing, f'{path.name} names files that do not exist: {missing}'
+
+
+# ---- navigation ----
+
+NAV2_PARAMS = [p for p in sorted(CONFIG.glob('*.yaml'))
+               if 'controller_server' in (yaml.safe_load(p.read_text()) or {})]
+
+
+def test_nav2_params_found():
+    assert {p.name for p in NAV2_PARAMS} >= {'nav2_params.yaml', 'route_server_params.yaml'}
+
+
+@pytest.mark.parametrize('path', NAV2_PARAMS, ids=lambda p: p.name)
+def test_nav2_publishes_plain_twist(path):
+    """the driver subscribes to Twist; Nav2 publishes TwistStamped unless told otherwise"""
+    params = yaml.safe_load(path.read_text())
+    for server in ('controller_server', 'behavior_server', 'velocity_smoother'):
+        assert params[server]['ros__parameters'].get('enable_stamped_cmd_vel') is False, server
+
+
+@pytest.mark.parametrize('path', NAV2_PARAMS, ids=lambda p: p.name)
+def test_nav2_params_use_lyrical_names(path):
+    params = yaml.safe_load(path.read_text())
+    bt = params['bt_navigator']['ros__parameters']
+    assert 'error_code_names' not in bt, 'bt_navigator refuses to start with it'
+    assert bt['error_code_name_prefixes']
+    controller = params['controller_server']['ros__parameters']
+    for name in controller['path_handler_plugins']:
+        assert controller[name]['plugin']
+    follow_path = controller['FollowPath']
+    assert follow_path[follow_path['motion_model']]['plugin'].startswith('mppi::')
+
+
+def test_ekf_is_started_as_a_lifecycle_node():
+    """ekf_node stays unconfigured, and publishes nothing, unless something activates it"""
+    tree = ast.parse((LAUNCH / 'robot_localizer.launch.py').read_text())
+    ekf = [c for c in ast.walk(tree) if isinstance(c, ast.Call)
+           and any(k.arg == 'executable' and getattr(k.value, 'value', None) == 'ekf_node' for k in c.keywords)]
+    assert len(ekf) == 1
+    assert ekf[0].func.id == 'LifecycleNode'
+    assert {k.arg: getattr(k.value, 'value', None) for k in ekf[0].keywords}['autostart'] is True

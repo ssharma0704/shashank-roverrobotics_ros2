@@ -6,7 +6,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import LifecycleNode
 
 
 def generate_launch_description():
@@ -32,10 +32,13 @@ def generate_launch_description():
         description='Let robot_localization publish TFs')
 
     # --- EKF node
-    ekf_node = Node(
+    # a lifecycle node on Lyrical: without autostart it never publishes odometry/filtered or odom -> base_link
+    ekf_node = LifecycleNode(
         package='robot_localization',
         executable='ekf_node',
         name='ekf_filter_node',
+        namespace='',
+        autostart=True,
         output='screen',
         parameters=[
             ekf_params,
