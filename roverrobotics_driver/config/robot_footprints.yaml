@@ -1,0 +1,13 @@
+# Robot outlines for Nav2, selected with robot:=<name> in navigation_launch.py.
+# Corners are [x, y] in metres from base_link: x forward, y left.
+# Measured from the models in roverrobotics_description and the wheel sizes in <robot>_config.yaml, wheels and
+# default payload included, rounded up to the next centimetre. Not yet checked against the real robots.
+# If your robot carries anything that sticks out further, enlarge its outline.
+mini:    "[[0.26, 0.20], [0.26, -0.20], [-0.26, -0.20], [-0.26, 0.20]]"
+miti:    "[[0.27, 0.23], [0.27, -0.23], [-0.27, -0.23], [-0.27, 0.23]]"  # MITI and MITI Neo
+max:     "[[0.42, 0.32], [0.42, -0.32], [-0.42, -0.32], [-0.42, 0.32]]"  # 13 and 15 inch wheels, and Neo
+mega:    "[[0.56, 0.40], [0.56, -0.40], [-0.56, -0.40], [-0.56, 0.40]]"
+pro:     "[[0.28, 0.23], [0.28, -0.23], [-0.28, -0.23], [-0.28, 0.23]]"  # Pro 4WD
+flipper: "[[0.35, 0.21], [0.35, -0.21], [-0.35, -0.21], [-0.35, 0.21]]"  # tracked Pro, flippers at any angle
+pro_2wd: "[[0.27, 0.26], [0.27, -0.26], [-0.30, -0.26], [-0.30, 0.26]]"  # casters at any angle
+zero:    "[[0.27, 0.26], [0.27, -0.26], [-0.30, -0.26], [-0.30, 0.26]]"  # same chassis as pro_2wd
