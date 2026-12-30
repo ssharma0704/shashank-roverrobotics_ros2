@@ -36,7 +36,7 @@ source install/setup.bash
 | Start a robot | ``ros2 launch roverrobotics_driver <robot>.launch.py`` |
 | Start a robot and drive it with a PS5 controller | ``ros2 launch roverrobotics_driver <robot>_teleop.launch.py`` |
 | Build a map | ``ros2 launch roverrobotics_driver slam_launch.py`` |
-| Navigate in a saved map | ``ros2 launch roverrobotics_driver navigation_launch.py map_file_name:=<path_to_map_file>`` |
+| Navigate in a saved map | ``ros2 launch roverrobotics_driver navigation_launch.py robot:=<robot> map_file_name:=<path_to_map_file>`` |
 | Look at a robot model in RViz | ``ros2 launch roverrobotics_description display.launch.py robot:=<model>`` |
 
 ``<robot>`` is ``mini``, ``miti``, ``max``, ``mega``, ``pro`` or ``zero``. ``max`` starts a MAX 150 unless you change it, see [Getting started](docs/getting-started.md#where-things-are). SLAM and navigation need [a few extra packages](docs/navigation.md).
@@ -66,7 +66,7 @@ source install/setup.bash
 ```
 roverrobotics_driver/
   config/                 robot, controller and sensor settings
-    navigation/           Nav2 and robot_localization settings
+    navigation/           Nav2 and robot_localization settings, robot outlines
     slam_configs/         SLAM Toolbox settings
     rviz_configs/         RViz layouts
   launch/                 <robot>.launch.py, <robot>_teleop.launch.py, imu and gps

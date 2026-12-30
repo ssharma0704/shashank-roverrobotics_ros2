@@ -31,6 +31,12 @@ To properly launch nav2, I would run:
 
 ``ros2 launch roverrobotics_driver navigation_launch.py map_file_name:=/path/to/map/my_map``
 
+Add ``robot:=<name>`` so Nav2 plans with your robot's size:
+
+``ros2 launch roverrobotics_driver navigation_launch.py robot:=mega map_file_name:=/path/to/map/my_map``
+
+Valid names are ``mini, miti, max, mega, pro, flipper, pro_2wd, zero``. The outlines are in ``config/navigation/robot_footprints.yaml``; enlarge yours if the robot carries something that sticks out. The inflation radius of both costmaps grows with the outline. Without ``robot``, the footprint in ``nav2_params.yaml`` is used.
+
 Note, I omit any extensions when specifying the map and just use the name of the map. This way slam toolbox localization loads the map using all files specified above.
 
 These tools require the following transformations:

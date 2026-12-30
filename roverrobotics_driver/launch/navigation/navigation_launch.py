@@ -15,12 +15,16 @@
 #!/usr/bin/env python3
 # Licensed under Apache 2.0
 
+import math
 import os
+
+import yaml
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, GroupAction,
-                            IncludeLaunchDescription, SetEnvironmentVariable)
+                            IncludeLaunchDescription, OpaqueFunction,
+                            SetEnvironmentVariable, SetLaunchConfiguration)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -28,11 +32,38 @@ from launch_ros.actions import Node
 from nav2_common.launch import RewrittenYaml
 
 
+def corner_radius(footprint):
+    """Distance from base_link to the furthest corner of an outline such as "[[0.3, 0.2], [0.3, -0.2], ...]"."""
+    return max(math.hypot(x, y) for x, y in yaml.safe_load(footprint))
+
+
+def robot_rewrites(footprint, nav2_params):
+    """
+    Nav2 parameters to replace for a robot with this outline.
+
+    inflation_radius is measured from the robot's centre, so for a robot larger than the footprint in the
+    parameter file it grows by the difference in corner distance. A smaller robot keeps the file's value.
+    """
+    rewrites = {}
+    for costmap in ('local_costmap', 'global_costmap'):
+        path = f'{costmap}.{costmap}.ros__parameters'
+        params = nav2_params[costmap][costmap]['ros__parameters']
+        rewrites[f'{path}.footprint'] = footprint
+        if 'footprint' in params and 'inflation_radius' in params.get('inflation_layer', {}):
+            extra = max(0.0, corner_radius(footprint) - corner_radius(params['footprint']))
+            radius = params['inflation_layer']['inflation_radius'] + extra
+            rewrites[f'{path}.inflation_layer.inflation_radius'] = f'{radius:.3f}'
+    return rewrites
+
+
 def generate_launch_description():
     # --- Package dirs
     rover_dir   = get_package_share_directory('roverrobotics_driver')
     bringup_dir = get_package_share_directory('nav2_bringup')
     bringup_ld  = os.path.join(bringup_dir, 'launch')
+
+    with open(os.path.join(rover_dir, 'config', 'navigation', 'robot_footprints.yaml')) as f:
+        footprints = yaml.safe_load(f)
 
     # --- Common args
     use_sim_time    = LaunchConfiguration('use_sim_time')
@@ -43,6 +74,7 @@ def generate_launch_description():
 
     # Nav2 params
     params_file     = LaunchConfiguration('params_file')
+    robot           = LaunchConfiguration('robot')
 
     # SLAM (mapping) file (reuses your existing slam_launch.py)
     slam_params_file = LaunchConfiguration('slam_params_file')
@@ -64,6 +96,11 @@ def generate_launch_description():
         DeclareLaunchArgument('params_file',
                               default_value=os.path.join(rover_dir, 'config', 'navigation', 'nav2_params.yaml'),
                               description='Nav2 parameters YAML'),
+        DeclareLaunchArgument('robot',
+                              default_value='',
+                              choices=['', *footprints],
+                              description='Robot whose outline (config/navigation/robot_footprints.yaml) Nav2 uses. '
+                                          'Empty: the footprint in params_file'),
         # EKF params
         DeclareLaunchArgument('ekf_params_file',
                               default_value=os.path.join(rover_dir, 'config', 'navigation', 'localization_ekf.yaml'),
@@ -90,11 +127,19 @@ def generate_launch_description():
     # Unbuffer logs
     stdout_linebuf_envvar = SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1')
 
-    # Ensure use_sim_time reaches Nav2 servers even under namespaces
-    configured_nav2_params = RewrittenYaml(
-        source_file=params_file,
-        param_rewrites={'use_sim_time': use_sim_time},
-        convert_types=True)
+    # Ensure use_sim_time reaches Nav2 servers even under namespaces, and apply the outline of robot:=<name>
+    def configure_nav2_params(context):
+        rewrites = {'use_sim_time': use_sim_time}
+        name = robot.perform(context)
+        if name:
+            with open(params_file.perform(context)) as f:
+                rewrites.update(robot_rewrites(footprints[name], yaml.safe_load(f)))
+        return [SetLaunchConfiguration('configured_nav2_params', RewrittenYaml(
+            source_file=params_file,
+            param_rewrites=rewrites,
+            convert_types=True))]
+
+    configured_nav2_params = LaunchConfiguration('configured_nav2_params')
 
     # --- Always include EKF (world_frame kept at odom; SLAM/Loc publishes map->odom)
     robot_localizer_launch = IncludeLaunchDescription(
@@ -181,6 +226,8 @@ def generate_launch_description():
     ld.add_action(stdout_linebuf_envvar)
     for d in declares:
         ld.add_action(d)
+
+    ld.add_action(OpaqueFunction(function=configure_nav2_params))
 
     # Nodes / includes
     ld.add_action(robot_localizer_launch)

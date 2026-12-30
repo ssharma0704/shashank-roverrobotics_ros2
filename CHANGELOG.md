@@ -5,6 +5,7 @@
 - **Launch files are sorted into folders:** ``launch/navigation``, ``launch/controllers`` and ``launch/common``. ``ros2 launch`` commands are unchanged. The robot launch files, ``imu.launch.py`` and ``gps.launch.py`` stay in ``launch/``.
 - **The robot launch files share ``common/robot.launch.py`` and ``common/controller.launch.py``.** A ``joy_manager`` block now works in every robot's config; before, only the MAX and the Rover Pro read it. The MITI's turn speed moved from ``miti_teleop.launch.py`` to ``miti_config.yaml``, with the same value.
 - **Nav2 and robot_localization settings moved** from ``config/`` to ``config/navigation/``. If your own launch files name ``nav2_params.yaml``, ``route_server_params.yaml`` or ``localization_ekf.yaml`` by path, update them.
+- **Nav2 plans with your robot's size** when you pass ``robot:=<name>`` to ``navigation_launch.py``. See [Navigation and SLAM](docs/navigation.md).
 - **``display.launch.py robot:=<model>``** shows any robot model. The ``display_<robot>.launch.py`` commands still work.
 - **The README is split** into ``docs/`` and this changelog.
 

@@ -47,5 +47,6 @@ The Mini 2WD and the MITI 65 are not supported on Lyrical. Their models, configs
 
 Known issues:
 
-- **Nav2 footprint:** ``config/navigation/nav2_params.yaml`` has one footprint, 0.55 x 0.46 m, for every robot. Set ``footprint`` in both costmaps to your robot's size before navigating with a larger one.
+- **Nav2 footprint:** without ``robot:=<name>``, ``navigation_launch.py`` uses one 0.55 x 0.46 m footprint for every robot. Pass your robot's name, see [Navigation and SLAM](navigation.md). The outlines come from the 3D models and have not been checked against real robots.
+- **Nav2 while mapping:** with ``slam:=True`` a MEGA sometimes gave up on a detour through space it had not mapped yet (``Path extraction exhausted`` in the log). Send the goal again, or navigate in a saved map.
 - **Rover Land:** the simulator publishes ``odom`` -> ``base_link`` itself, on top of the filter's. Turn that off in the simulator when you run SLAM or Nav2 against it.
