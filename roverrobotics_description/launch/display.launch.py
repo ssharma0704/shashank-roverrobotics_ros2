@@ -12,10 +12,10 @@ def start_display(context):
     model = LaunchConfiguration('model').perform(context)
     if not model:
         robot = LaunchConfiguration('robot').perform(context)
-        robots = sorted(p.stem for p in urdf_dir.glob('*.urdf'))
+        robots = {p.stem: p for p in sorted(urdf_dir.glob('*/*.urdf')) if p.parent.name != 'accessories'}
         if robot not in robots:
             raise RuntimeError(f"no robot model called '{robot}'; choose one of: {', '.join(robots)}")
-        model = str(urdf_dir / f'{robot}.urdf')
+        model = str(robots[robot])
 
     return [
         Node(
@@ -39,7 +39,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('robot', default_value='mini',
-                              description='Name of a file in urdf/, without .urdf'),
+                              description='Name of a robot model in urdf/<family>/, without .urdf'),
         DeclareLaunchArgument('model', default_value='',
                               description='Absolute path to robot urdf file, instead of robot'),
         DeclareLaunchArgument('rvizconfig', default_value=str(rviz_config),

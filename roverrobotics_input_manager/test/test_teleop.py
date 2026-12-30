@@ -6,7 +6,7 @@ import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / 'scripts'
-DRIVER_CONFIG = HERE.parents[1] / 'roverrobotics_driver' / 'config'
+CONFIG = HERE.parent / 'config'
 sys.path.insert(0, str(SCRIPTS))
 
 from geometry_msgs.msg import Twist  # noqa: E402
@@ -19,7 +19,7 @@ PS4 = 'ps4_controller_config.yaml'   # the map the launch files load
 
 
 def load(name):
-    return yaml.safe_load((DRIVER_CONFIG / name).read_text())
+    return yaml.safe_load((CONFIG / name).read_text())
 
 
 class Recorder:
@@ -269,8 +269,8 @@ class FakeHeartbeat:
 def mapper():
     from sensor_msgs.msg import Joy
     rclpy.init(args=['--ros-args',
-                     '-p', f'controller:={DRIVER_CONFIG / PS4}',
-                     '-p', f'topics:={DRIVER_CONFIG / "topics.yaml"}',
+                     '-p', f'controller:={CONFIG / PS4}',
+                     '-p', f'topics:={CONFIG / "topics.yaml"}',
                      '-p', 'pad_feedback:=false'])
     import joys_manager
     m = joys_manager.Mapper('/joy_test')

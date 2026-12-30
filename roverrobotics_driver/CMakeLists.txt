@@ -74,19 +74,9 @@ target_link_libraries(roverrobotics_driver PUBLIC
   ${diagnostic_msgs_TARGETS}
   ${std_srvs_TARGETS})
 
-install(DIRECTORY
-  launch
-  config
-  maps
-  DESTINATION share/${PROJECT_NAME})
-
-# These moved into subfolders. A build over an older one would leave the old copies behind,
-# and ros2 launch refuses a file name that it finds twice
-install(CODE "
-  foreach(name accessories.launch.py navigation_launch.py nav2_backend.py ps4_controller.launch.py
-      ps5_controller.launch.py robot_localizer.launch.py slam_launch.py)
-    file(REMOVE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/launch/\${name}\")
-  endforeach()")
+# The launch files moved to roverrobotics_bringup, roverrobotics_navigation and roverrobotics_input_manager.
+# A build over an older one would leave the old copies behind, and the old commands would still start them
+install(CODE "file(REMOVE_RECURSE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/launch\")")
 
 install(TARGETS
   roverrobotics_driver
@@ -110,10 +100,8 @@ if(BUILD_TESTING)
     library/librover/src/vesc.cpp
     TIMEOUT 120)
   target_include_directories(test_librover PRIVATE library/librover/include)
-  target_compile_definitions(test_librover PRIVATE CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")
-
-  ament_add_pytest_test(test_configs test/test_configs.py
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  target_compile_definitions(test_librover PRIVATE
+    CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../roverrobotics_bringup/config/robots")
 
   # VESC serial framing, and Zero 2 against a fake VESC pair on a pty
   ament_add_gtest(test_vesc_uart
