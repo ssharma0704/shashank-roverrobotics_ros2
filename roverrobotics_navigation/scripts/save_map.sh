@@ -25,7 +25,7 @@ for file in "$map".{posegraph,data,pgm,yaml}; do
     fi
 done
 
-if ! ros2 service list | grep -qx /slam_toolbox/serialize_map; then
+if ! grep -qx /slam_toolbox/serialize_map <<< "$(ros2 service list)"; then
     echo "SLAM is not running; start it with: ros2 launch roverrobotics_navigation slam.launch.py" >&2
     exit 1
 fi

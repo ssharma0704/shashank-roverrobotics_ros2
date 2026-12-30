@@ -50,7 +50,6 @@ amcl:
     transform_tolerance: 3.0
     update_min_a: 0.5
     update_min_d: 0.7
-    use_sim_time: False
     z_hit: 1.2
     z_max: 0.05
     z_rand: 0.5
