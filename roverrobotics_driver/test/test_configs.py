@@ -1,4 +1,5 @@
 import ast
+import math
 import pathlib
 import re
 
@@ -202,7 +203,7 @@ def test_pad_speed_overrides(path):
 
 # ---- launch files ----
 
-LAUNCH_FILES = sorted(LAUNCH.glob('*.py'))
+LAUNCH_FILES = sorted(LAUNCH.rglob('*.py'))
 
 
 @pytest.mark.parametrize('path', LAUNCH_FILES, ids=lambda p: p.name)
@@ -227,9 +228,33 @@ def test_launch_file_references_exist(path):
     assert not missing, f'{path.name} names files that do not exist: {missing}'
 
 
+def test_launch_file_names_are_unique():
+    """ros2 launch searches the subfolders by name and refuses a name it finds twice"""
+    names = [p.name for p in LAUNCH_FILES]
+    assert len(names) == len(set(names))
+
+
+@pytest.mark.parametrize('robot', ['max', 'mega', 'mini', 'miti', 'pro', 'zero'])
+def test_files_the_installer_edits(robot):
+    """setup_rover.sh finds these by path and rewrites the names in them with sed"""
+    bringup = (LAUNCH / f'{robot}.launch.py').read_text()
+    teleop = (LAUNCH / f'{robot}_teleop.launch.py').read_text()
+    config = re.search(r"'([a-z0-9_]+_config\.yaml)'", bringup).group(1)
+    assert (CONFIG / config).is_file()
+    assert f"'{config}'" in teleop
+    assert re.search(r'urdf/[a-z0-9_]+\.urdf', bringup)
+    assert '/ps5_controller.launch.py' in teleop
+
+
+@pytest.mark.parametrize('name', ['accessories.yaml', 'ps4_controller_config.yaml', 'ps4_controller_config_jp6.yaml',
+                                  'ps5_controller_config.yaml', 'ps5_controller_config_jp6.yaml'])
+def test_configs_the_installer_edits(name):
+    assert (CONFIG / name).is_file()
+
+
 # ---- navigation ----
 
-NAV2_PARAMS = [p for p in sorted(CONFIG.glob('*.yaml'))
+NAV2_PARAMS = [p for p in sorted(CONFIG.rglob('*.yaml'))
                if 'controller_server' in (yaml.safe_load(p.read_text()) or {})]
 
 
@@ -258,9 +283,59 @@ def test_nav2_params_use_lyrical_names(path):
     assert follow_path[follow_path['motion_model']]['plugin'].startswith('mppi::')
 
 
+FOOTPRINTS = yaml.safe_load((CONFIG / 'navigation' / 'robot_footprints.yaml').read_text())
+
+
+def robot_rewrites(footprint, nav2_params):
+    """robot_rewrites() of navigation_launch.py, without importing the file: it needs nav2_common, which is optional"""
+    tree = ast.parse((LAUNCH / 'navigation' / 'navigation_launch.py').read_text())
+    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ('corner_radius', 'robot_rewrites')]
+    scope = {'math': math, 'yaml': yaml}
+    exec(compile(tree, 'navigation_launch.py', 'exec'), scope)
+    return scope['robot_rewrites'](footprint, nav2_params)
+
+
+def test_every_robot_has_a_footprint():
+    assert set(FOOTPRINTS) >= {'mini', 'miti', 'max', 'mega', 'pro', 'zero'}
+
+
+@pytest.mark.parametrize('robot', FOOTPRINTS)
+def test_footprint_is_an_outline_around_base_link(robot):
+    corners = yaml.safe_load(FOOTPRINTS[robot])
+    assert len(corners) >= 3
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        assert x1 * y2 - x2 * y1 < 0.0, 'corners go clockwise around base_link'
+        assert 0.1 < math.hypot(x1, y1) < 1.5, 'corners are in metres'
+
+
+@pytest.mark.parametrize('path', ROBOT_CONFIGS, ids=robot_id)
+def test_footprint_covers_the_wheels(path):
+    p = driver_params(path)
+    if not {'robot_length', 'wheel_radius'} <= p.keys():
+        pytest.skip('no wheel geometry in the config')
+    corners = yaml.safe_load(FOOTPRINTS[p['robot_type']])
+    assert max(x for x, _ in corners) >= p['robot_length'] / 2 + p['wheel_radius']
+
+
+@pytest.mark.parametrize('path', NAV2_PARAMS, ids=lambda p: p.name)
+@pytest.mark.parametrize('robot', FOOTPRINTS)
+def test_robot_rewrites(robot, path):
+    params = yaml.safe_load(path.read_text())
+    rewrites = robot_rewrites(FOOTPRINTS[robot], params)
+    for costmap in ('local_costmap', 'global_costmap'):
+        prefix = f'{costmap}.{costmap}.ros__parameters'
+        before = params[costmap][costmap]['ros__parameters']
+        corners = yaml.safe_load(FOOTPRINTS[robot])
+        half_width = min(abs(y) for _, y in corners)
+        inflation = float(rewrites[f'{prefix}.inflation_layer.inflation_radius'])
+        assert rewrites[f'{prefix}.footprint'] == FOOTPRINTS[robot]
+        assert inflation >= before['inflation_layer']['inflation_radius']
+        assert inflation > half_width + before['footprint_padding'], 'Nav2 needs more than the inscribed radius'
+
+
 def test_ekf_is_started_as_a_lifecycle_node():
     """ekf_node stays unconfigured, and publishes nothing, unless something activates it"""
-    tree = ast.parse((LAUNCH / 'robot_localizer.launch.py').read_text())
+    tree = ast.parse((LAUNCH / 'navigation' / 'robot_localizer.launch.py').read_text())
     ekf = [c for c in ast.walk(tree) if isinstance(c, ast.Call)
            and any(k.arg == 'executable' and getattr(k.value, 'value', None) == 'ekf_node' for k in c.keywords)]
     assert len(ekf) == 1

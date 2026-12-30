@@ -80,6 +80,14 @@ install(DIRECTORY
   maps
   DESTINATION share/${PROJECT_NAME})
 
+# These moved into subfolders. A build over an older one would leave the old copies behind,
+# and ros2 launch refuses a file name that it finds twice
+install(CODE "
+  foreach(name accessories.launch.py navigation_launch.py nav2_backend.py ps4_controller.launch.py
+      ps5_controller.launch.py robot_localizer.launch.py slam_launch.py)
+    file(REMOVE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/${PROJECT_NAME}/launch/\${name}\")
+  endforeach()")
+
 install(TARGETS
   roverrobotics_driver
   DESTINATION lib/${PROJECT_NAME})

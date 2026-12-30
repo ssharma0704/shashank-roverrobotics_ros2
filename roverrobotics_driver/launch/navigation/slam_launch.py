@@ -34,7 +34,7 @@ def generate_launch_description():
     # --- Include EKF (so slam + ekf always start together)
     rl_launch_path = os.path.join(
         get_package_share_directory('roverrobotics_driver'),
-        'launch', 'robot_localizer.launch.py'
+        'launch', 'navigation', 'robot_localizer.launch.py'
     )
     robot_localizer_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(rl_launch_path),launch_arguments={'use_sim_time': use_sim_time}.items()
