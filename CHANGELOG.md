@@ -17,6 +17,8 @@
 - **Nav2 plans with your robot's size** when you pass ``robot:=<name>`` to ``navigation.launch.py``. See [Navigation and SLAM](docs/navigation.md).
 - **``display.launch.py robot:=<model>``** shows any robot model and replaces the ``display_<robot>.launch.py`` files. The models are grouped by family, for example ``urdf/max/max_150.urdf``.
 - **``save_map.sh``** saves a map from the command line: ``ros2 run roverrobotics_navigation save_map.sh <name>``.
+- **New ``roverrobotics`` metapackage** that depends on all the others, so ``colcon build --packages-up-to roverrobotics`` builds everything for a robot.
+- **[CONTRIBUTING.md](CONTRIBUTING.md) and pre-commit checks** for anyone changing the code. CI runs the same checks.
 - **The README is split** into ``docs/`` and this changelog.
 
 ## December 2026

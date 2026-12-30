@@ -1,0 +1,31 @@
+# Checks for common mistakes, run on the files in each commit.
+# Set up once with "pre-commit install"; see CONTRIBUTING.md.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=10240]
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-merge-conflict
+      - id: check-xml
+      - id: check-yaml
+      # These two fix the file. CI skips them, because older files have not been cleaned up yet.
+      - id: end-of-file-fixer
+        exclude: ^roverrobotics_description/meshes/
+      - id: trailing-whitespace
+        exclude: ^roverrobotics_description/meshes/
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      # Syntax errors and undefined names only
+      - id: ruff-check
+        args: [--select, "E9,F63,F7,F82"]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck

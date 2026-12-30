@@ -42,8 +42,9 @@ source install/setup.sh
 
 ### Without navigation
 
-Nav2 and SLAM Toolbox are large. If the robot does not navigate on its own, leave the ``roverrobotics_navigation`` package out before you install the dependencies and build:
+Nav2 and SLAM Toolbox are large. If the robot does not navigate on its own, leave the ``roverrobotics_navigation`` package out before you install the dependencies and build. Leave out ``roverrobotics`` too, because it depends on every package:
 
 ```
 touch src/<this_repository>/roverrobotics_navigation/COLCON_IGNORE
+touch src/<this_repository>/roverrobotics/COLCON_IGNORE
 ```

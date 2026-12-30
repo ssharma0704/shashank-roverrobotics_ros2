@@ -97,6 +97,7 @@ flowchart LR
 
 ```text
 roverrobotics_ros2/
+├── roverrobotics/                  metapackage: depends on all the packages below
 ├── roverrobotics_bringup/          starts a robot and its sensors
 │   ├── launch/                     <robot>.launch.py, <robot>_teleop.launch.py, imu, gps
 │   │   └── common/                 shared parts, included by the files above
@@ -145,6 +146,7 @@ roverrobotics_ros2/
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
 | [Lyrical port status](docs/lyrical-status.md) | What has been tested on this branch, and known issues |
 | [Changelog](CHANGELOG.md) | Release notes |
+| [Contributing](CONTRIBUTING.md) | Where things go, tests and pull requests |
 
 ## Branches
 
