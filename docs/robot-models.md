@@ -6,11 +6,11 @@ ros2 launch roverrobotics_description display.launch.py robot:=<robot>
 ```
 *Valid ``<robot>`` options are: ``rover_2wd, rover_4wd, flipper, mini, miti, miti_neo, max_130, max_130_neo, max_150, max_150_neo, mega``*
 
-The older ``display_<robot>.launch.py`` commands (``2wd_rover, 4wd_rover, flipper, mini, miti, max, mega``) still work. ``display_max.launch.py`` shows the MAX 130 Neo.
+The models are grouped by family: ``urdf/max``, ``urdf/mega``, ``urdf/mini``, ``urdf/miti`` and ``urdf/rover`` (Pro and Zero). Sensors and payloads are in ``urdf/accessories``.
 
 The rover_2wd and rover_4wd models replace the Rover Zero and Rover Pro since they have the same footprint. The rover_2wd model implements our chassis with two driven front wheels and two rear casters and the rover_4wd model implements our chassis with 4 driven wheels in a skid steer configuration.
 
-**IMPORTANT:** Our launch files for the Rover Pro and Rover Zero launch the 4wd version by default. If you have a 2wd version then you **MUST** edit the launch file for the pro/zero. These launch files are found in the ``roverrobotics_driver`` package within the ``launch`` folder. At the top of ``pro.launch.py`` and ``zero.launch.py`` there is a ``model`` line. Change ``rover_4wd.urdf -> rover_2wd.urdf or flipper.urdf`` if you are using a 2wd rover or flipper, respectively.
+**IMPORTANT:** Our launch files for the Rover Pro and Rover Zero launch the 4wd version by default. If you have a 2wd version then you **MUST** edit the launch file for the pro/zero. These launch files are found in the ``roverrobotics_bringup`` package within the ``launch`` folder. At the top of ``pro.launch.py`` and ``zero.launch.py`` there is a ``model`` line. Change ``rover_4wd.urdf -> rover_2wd.urdf or flipper.urdf`` if you are using a 2wd rover or flipper, respectively.
 
 ## Transformations and Sensor Links
 Transformations and Sensor Links/Frames can be easily made in the URDF file for your robot. Within the ``roverrobotics_description``  package we have provided two example sensors in the ``urdf/accessories`` folder that connect to a Rover Development Payload. You may use these as examples to create your own sensor links.

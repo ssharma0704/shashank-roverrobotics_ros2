@@ -2,11 +2,21 @@
 
 ## Lyrical (under development)
 
-- **Launch files are sorted into folders:** ``launch/navigation``, ``launch/controllers`` and ``launch/common``. ``ros2 launch`` commands are unchanged. The robot launch files, ``imu.launch.py`` and ``gps.launch.py`` stay in ``launch/``.
-- **The robot launch files share ``common/robot.launch.py`` and ``common/controller.launch.py``.** A ``joy_manager`` block now works in every robot's config; before, only the MAX and the Rover Pro read it. The MITI's turn speed moved from ``miti_teleop.launch.py`` to ``miti_config.yaml``, with the same value.
-- **Nav2 and robot_localization settings moved** from ``config/`` to ``config/navigation/``. If your own launch files name ``nav2_params.yaml``, ``route_server_params.yaml`` or ``localization_ekf.yaml`` by path, update them.
-- **Nav2 plans with your robot's size** when you pass ``robot:=<name>`` to ``navigation_launch.py``. See [Navigation and SLAM](docs/navigation.md).
-- **``display.launch.py robot:=<model>``** shows any robot model. The ``display_<robot>.launch.py`` commands still work.
+- **The driver package is split.** ``roverrobotics_driver`` keeps the driver node. Robots start from the new ``roverrobotics_bringup`` package and SLAM and Nav2 from the new ``roverrobotics_navigation`` package:
+
+  | Before | Now |
+  | --- | --- |
+  | ``ros2 launch roverrobotics_driver <robot>.launch.py`` | ``ros2 launch roverrobotics_bringup <robot>.launch.py`` |
+  | ``ros2 launch roverrobotics_driver <robot>_teleop.launch.py`` | ``ros2 launch roverrobotics_bringup <robot>_teleop.launch.py`` |
+  | ``ros2 launch roverrobotics_driver imu.launch.py`` or ``gps.launch.py`` | ``ros2 launch roverrobotics_bringup imu.launch.py`` or ``gps.launch.py`` |
+  | ``ros2 launch roverrobotics_driver navigation_launch.py`` or ``slam_launch.py`` | ``ros2 launch roverrobotics_navigation navigation.launch.py`` or ``slam.launch.py`` |
+  | ``ros2 launch roverrobotics_driver ps5_controller.launch.py`` or ``ps4_controller.launch.py`` | ``ros2 launch roverrobotics_input_manager ps5_controller.launch.py`` or ``ps4_controller.launch.py`` |
+
+- **Settings moved with them:** robot configs to ``roverrobotics_bringup/config/robots``, ``accessories.yaml`` to ``roverrobotics_bringup/config``, button maps and ``topics.yaml`` to ``roverrobotics_input_manager/config``, Nav2, SLAM and robot_localization settings to ``roverrobotics_navigation/config``.
+- **The robot launch files share one ``common/robot.launch.py``,** and the PS4 and PS5 ones one ``controller.launch.py``. A ``joy_manager`` block now works in every robot's config; before, only the MAX and the Rover Pro read it. The MITI's turn speed moved from ``miti_teleop.launch.py`` to ``miti_config.yaml``, with the same value.
+- **Nav2 plans with your robot's size** when you pass ``robot:=<name>`` to ``navigation.launch.py``. See [Navigation and SLAM](docs/navigation.md).
+- **``display.launch.py robot:=<model>``** shows any robot model and replaces the ``display_<robot>.launch.py`` files. The models are grouped by family, for example ``urdf/max/max_150.urdf``.
+- **``save_map.sh``** saves a map from the command line: ``ros2 run roverrobotics_navigation save_map.sh <name>``.
 - **The README is split** into ``docs/`` and this changelog.
 
 ## December 2026

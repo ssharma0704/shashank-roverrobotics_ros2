@@ -1,6 +1,6 @@
 # Driver configuration
 
-Each robot has a config file in ``roverrobotics_driver/config`` (for example ``mega_config.yaml``) that is loaded by its launch file. The parameters below control the drivetrain.
+Each robot has a config file in ``roverrobotics_bringup/config/robots`` (for example ``mega_config.yaml``) that is loaded by its launch file. The parameters below control the drivetrain.
 
 ## Connection
 

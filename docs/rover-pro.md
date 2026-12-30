@@ -15,7 +15,7 @@
 - [Rover Pro diagnostics](#rover-pro-diagnostics)
 - [Rover Pro troubleshooting](#rover-pro-troubleshooting)
 
-The Rover Pro differs from the other robots: it is a tracked robot with a front flipper, it talks to one motor board over USB serial (``/dev/rover-pro``) instead of CAN, and that board runs its own firmware with an optional speed controller. Everything on this page applies to the Pro only. Its settings live in ``roverrobotics_driver/config/pro_config.yaml``, its controller mapping in ``roverrobotics_driver/config/topics_pro.yaml``. Start it with ``ros2 launch roverrobotics_driver pro.launch.py`` (driver only) or ``pro_teleop.launch.py`` (driver and PS5 controller).
+The Rover Pro differs from the other robots: it is a tracked robot with a front flipper, it talks to one motor board over USB serial (``/dev/rover-pro``) instead of CAN, and that board runs its own firmware with an optional speed controller. Everything on this page applies to the Pro only. Its settings live in ``roverrobotics_bringup/config/robots/pro_config.yaml``, its controller mapping in ``roverrobotics_input_manager/config/topics_pro.yaml``. Start it with ``ros2 launch roverrobotics_bringup pro.launch.py`` (driver only) or ``pro_teleop.launch.py`` (driver and PS5 controller).
 
 > [!IMPORTANT]
 > **Update the driver and the firmware together.** Each firmware build changes what the board can do (closed-loop speed control, a stored settings table, start-up and safety behaviour), and the driver has to know the build to use it safely. This driver identifies the build at every connection and enables only what that build supports. A driver older than this one does not know firmware 2.0.3 (BuildNO 20003) and later: with it the track speed reads at half its value and the battery data is invalid. Order: **update and build the driver first, then flash the firmware, then start the driver and check the version it reports** (see [Which firmware does my robot run?](#which-firmware-does-my-robot-run)). The recommended firmware is **2.0.9 (BuildNO 20009)**.
@@ -204,7 +204,7 @@ A command the driver ignores (held, ``NaN``, sent while the link is down or befo
 
 ## Configuring ``pro_config.yaml``
 
-Edit ``roverrobotics_driver/config/pro_config.yaml`` and rebuild (or use a launch override). The file is the source of truth: the ``fw.*`` values are written to the board at every start. Parameters marked *start-up* need a driver restart; the others can be changed with ``ros2 param set`` while the robot is stopped.
+Edit ``roverrobotics_bringup/config/robots/pro_config.yaml`` and rebuild (or use a launch override). The file is the source of truth: the ``fw.*`` values are written to the board at every start. Parameters marked *start-up* need a driver restart; the others can be changed with ``ros2 param set`` while the robot is stopped.
 
 **Safe to change** (the values you would normally adjust):
 
@@ -302,7 +302,7 @@ The PS5 features below are switched on in the ``ps5_features`` block of ``topics
 The Rover Pro publishes one ``/diagnostics`` status per area, named ``rover_pro: <area>``, ``diagnostics_pro_hz`` times a second (2 Hz). Each status says what is wrong and how bad it is, carries an ``action`` value (what to check first), and always carries its key values, even when everything is OK, so a recording shows the trend before a fault.
 
 - **One screen:** ``ros2 run roverrobotics_driver rover_pro_doctor`` (``--watch`` to refresh every second, ``--all`` for every value). Exit code 0 all OK, 1 WARN, 2 ERROR, 3 stale or no data.
-- **Tree view:** ``ros2 launch roverrobotics_driver pro.launch.py diagnostics_aggregator:=true``, then ``rqt_robot_monitor``; the statuses appear as ``Rover Pro/link``, ``Rover Pro/board``, and so on.
+- **Tree view:** ``ros2 launch roverrobotics_bringup pro.launch.py diagnostics_aggregator:=true``, then ``rqt_robot_monitor``; the statuses appear as ``Rover Pro/link``, ``Rover Pro/board``, and so on.
 
 | Status | Covers |
 | --- | --- |

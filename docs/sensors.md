@@ -11,7 +11,7 @@ Every sensor is added with the same five steps. Do them in order, and check each
 All sensors are switched on in the same file:
 
 ```bash
-nano ~/rover_workspace/src/roverrobotics_ros2/roverrobotics_driver/config/accessories.yaml
+nano ~/rover_workspace/src/roverrobotics_ros2/roverrobotics_bringup/config/accessories.yaml
 ```
 
 **A sensor that is switched on but unplugged or broken does not stop the robot.** Its driver is restarted every few seconds until the sensor is back, and the robot keeps driving without its data. To stop the retries, set it back to ``active: false``, then build and restart.

@@ -3,24 +3,26 @@
 Source your workspace and launch your robot via:
 
 ```bash
-ros2 launch roverrobotics_driver <robot>.launch.py
+ros2 launch roverrobotics_bringup <robot>.launch.py
 ```
 *Valid ``<robot>`` options are: ``zero, pro, mini, miti, max, mega``*
 
 Alternatively,
 You may launch with a teleop node which will try to connect to a joystick:
 ```bash
-ros2 launch roverrobotics_driver <robot>_teleop.launch.py
+ros2 launch roverrobotics_bringup <robot>_teleop.launch.py
 ```
 
-## What is launched with this?
-Our launch files launch (1) The Robot Driver, (2) The robot description, (3) an accessories launch, and (4) A PS5 Controller Driver.
-(1) The Robot Driver: responsible for interfacing with our robot and handling velocity commands as well as publishing wheel odometry
-(2) The Robot Description: responsible for publishing to the /robot_description topic and providing transforms between the base_link, chassis_link, and payload_link. Edit the URDF for your robot to define new frames or remove links
-(3) Accessories Launch: a convenience launch for sensor packages to run when the robot is launched. The IMU and the GPS are not in it: each has its own launch file and service so that losing one never stops the robot.
-(4) PS5 Controller Driver: handles input from the PS5 (DualSense) Controller
+## What each launch file starts
 
-The teleop launch files use ``ps5_controller.launch.py`` by default. To use a PS4 controller instead, either pass ``--gamepad ps4`` to ``setup_rover.sh``, or edit the robot's ``*_teleop.launch.py`` to include ``controllers/ps4_controller.launch.py``. Button and axis mappings live in ``config/ps4_controller_config.yaml`` and ``config/ps5_controller_config.yaml``; the ``*_jp6`` variants carry the mapping used on JetPack 6 and newer Jetson images, where the pad enumerates differently.
+| Part | Started by | What it does |
+| --- | --- | --- |
+| Robot driver | ``<robot>.launch.py`` | Talks to the motor controllers, follows ``/cmd_vel`` and publishes ``/odometry/wheels`` |
+| Robot model | ``<robot>.launch.py`` | Publishes ``/robot_description`` and the transforms between ``base_link``, ``chassis_link`` and ``payload_link``. Edit the URDF for your robot to define new frames or remove links |
+| Sensors | ``<robot>.launch.py`` | Starts the LiDARs and the camera that are switched on in ``accessories.yaml``. The IMU and the GPS each have their own launch file and service, so that losing one never stops the robot |
+| PS5 controller | ``<robot>_teleop.launch.py`` | Everything above, plus driving with the PS5 (DualSense) controller |
+
+The teleop launch files use ``ps5_controller.launch.py`` by default. To use a PS4 controller instead, either pass ``--gamepad ps4`` to ``setup_rover.sh``, or edit the robot's ``*_teleop.launch.py`` to include ``ps4_controller.launch.py``. Button and axis mappings live in ``ps4_controller_config.yaml`` and ``ps5_controller_config.yaml`` in ``roverrobotics_input_manager/config``; the ``*_jp6`` variants carry the mapping used on JetPack 6 and newer Jetson images, where the pad enumerates differently.
 
 ### Controller buttons
 
@@ -71,7 +73,7 @@ On a PS5 controller the triggers also stiffen into a wall you cannot pull throug
 
 This needs write access to the controller's raw device, which the install scripts' udev rules grant to the ``plugdev`` group. Without it the driver logs one line and the controller works exactly as before, minus the light and rumble. Controllers that are not PlayStation pads have no programmable light, so they get rumble only.
 
-The estop buttons work on both the PS4 and the PS5 controller. They are defined in ``config/topics.yaml`` by button name (``A`` for Cross, ``B`` for Circle), and every controller config maps those names to the correct physical buttons for its kernel driver, so no per-controller change is needed. A single press sends a single message; holding the button does not repeat it.
+The estop buttons work on both the PS4 and the PS5 controller. They are defined in ``roverrobotics_input_manager/config/topics.yaml`` by button name (``A`` for Cross, ``B`` for Circle), and every controller config maps those names to the correct physical buttons for its kernel driver, so no per-controller change is needed. A single press sends a single message; holding the button does not repeat it.
 
 ### When the controller goes out of range
 

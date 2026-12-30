@@ -71,18 +71,18 @@ Open a terminal on the computer and use these:
 If you did not install the service, start the robot by hand instead, and keep that terminal open while you drive:
 
 ```bash
-ros2 launch roverrobotics_driver <robot>_teleop.launch.py
+ros2 launch roverrobotics_bringup <robot>_teleop.launch.py
 ```
 
 Replace ``<robot>`` with ``mini``, ``miti``, ``max``, ``mega``, ``pro`` or ``zero``.
 
 ## Step 4: Change a setting
 
-Every setting lives in a config file in the driver package. The general recipe is always the same:
+Robot and sensor settings live in config files in the ``roverrobotics_bringup`` package. The general recipe is always the same:
 
 1. **Edit** the file, for example with ``nano``:
    ```bash
-   nano ~/rover_workspace/src/roverrobotics_ros2/roverrobotics_driver/config/accessories.yaml
+   nano ~/rover_workspace/src/roverrobotics_ros2/roverrobotics_bringup/config/accessories.yaml
    ```
    Save with Ctrl+O and Enter, quit with Ctrl+X. Keep the indentation (spaces at the start of lines) exactly as it is.
 2. **Build**, so the robot uses the edited file:
@@ -107,11 +107,11 @@ Everything is inside ``~/rover_workspace/src/roverrobotics_ros2``:
 
 | Folder or file | What it holds | Do you edit it? |
 | --- | --- | --- |
-| ``roverrobotics_driver/config/<robot>_config.yaml`` | Your robot's settings: speed limits, wheel size, motor control | Sometimes |
-| ``roverrobotics_driver/config/accessories.yaml`` | Which sensors are on, and their settings | Yes, to add sensors |
-| ``roverrobotics_driver/config/topics.yaml`` | What each controller button does | Rarely |
-| ``roverrobotics_driver/launch/`` | Launch files that start the robot (``max.launch.py``, ``max_teleop.launch.py`` and so on) | Rarely |
-| ``roverrobotics_driver/launch/navigation/`` and ``config/navigation/`` | SLAM and Nav2 launch files and settings | For autonomous navigation |
+| ``roverrobotics_bringup/config/robots/<robot>_config.yaml`` | Your robot's settings: speed limits, wheel size, motor control | Sometimes |
+| ``roverrobotics_bringup/config/accessories.yaml`` | Which sensors are on, and their settings | Yes, to add sensors |
+| ``roverrobotics_input_manager/config/topics.yaml`` | What each controller button does | Rarely |
+| ``roverrobotics_bringup/launch/`` | Launch files that start the robot (``max.launch.py``, ``max_teleop.launch.py`` and so on) | Rarely |
+| ``roverrobotics_navigation/`` | SLAM and Nav2 launch files and settings | For autonomous navigation |
 | ``roverrobotics_description/urdf/`` | The 3D model of each robot and where each sensor is mounted | Only if you move a sensor |
 | ``roverrobotics_driver/src`` and ``library/`` | The driver's source code | No |
 

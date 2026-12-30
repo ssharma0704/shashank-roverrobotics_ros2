@@ -1,43 +1,77 @@
 # Navigation and SLAM
 
-We have provided launch files and configs for Navigation2 and Slam Toolbox. They are available in the ``roverrobotics_driver`` package: the launch files in ``launch/navigation``, the Nav2 and robot_localization settings in ``config/navigation`` and the Slam Toolbox settings in ``config/slam_configs``.
+The ``roverrobotics_navigation`` package builds a map with SLAM Toolbox and drives the robot in it with Nav2. The launch files are in ``launch``, the Nav2 and robot_localization settings in ``config`` and the SLAM Toolbox settings in ``config/slam_configs``.
 
-They are optional, so ``rosdep install`` does not install them. Install them once before using these launch files:
+The robot needs a 2D LiDAR that publishes ``/scan``, and an IMU that publishes ``/imu/data`` for the position filter. See [Sensors](sensors.md).
+
+``rosdep install --from-paths src`` installs Nav2, SLAM Toolbox and robot_localization with the other dependencies. To install them by hand:
+
 ```bash
 sudo apt install ros-$ROS_DISTRO-navigation2 ros-$ROS_DISTRO-nav2-bringup ros-$ROS_DISTRO-slam-toolbox ros-$ROS_DISTRO-robot-localization
 ```
-Without them, ``navigation_launch.py`` stops with ``No module named 'nav2_common'``.
 
-They can be launched with the following launch commands:
-```
-ros2 launch roverrobotics_driver slam_launch.py
-ros2 launch roverrobotics_driver navigation_launch.py map_file_name:=<path_to_map_file>
-```
+In simulation, add ``use_sim_time:=true`` to every launch command on this page.
 
-If you are using simulation, specify the use_sim_time parameter to be true:
-```
-ros2 launch roverrobotics_driver slam_launch.py use_sim_time:=true
-ros2 launch roverrobotics_driver navigation_launch.py use_sim_time:=true map_file_name:=<path_to_map_file>
+## Build a map
+
+Start the robot with a controller, so that you can drive it:
+
+```bash
+ros2 launch roverrobotics_bringup <robot>_teleop.launch.py
 ```
 
-Note the parameter map_file_name. When using nav2, it is required to specify the absolute path to your map without any extension. Please use the slam toolbox plugin in rviz2 to save and serialize map files. For instance, if I saved my map as my_map, I would have the following files:
+In a second terminal, start SLAM:
 
-my_map.pgm
-my_map.yaml
-my_map.posegraph
-my_map.data
+```bash
+ros2 launch roverrobotics_navigation slam.launch.py
+```
 
-To properly launch nav2, I would run:
+To watch the map grow, open RViz in a third terminal:
 
-``ros2 launch roverrobotics_driver navigation_launch.py map_file_name:=/path/to/map/my_map``
+```bash
+rviz2 -d $(ros2 pkg prefix --share roverrobotics_navigation)/rviz/slam_rviz_layout.rviz
+```
 
-Add ``robot:=<name>`` so Nav2 plans with your robot's size:
+Drive slowly through the whole area, then save the map while SLAM is still running:
 
-``ros2 launch roverrobotics_driver navigation_launch.py robot:=mega map_file_name:=/path/to/map/my_map``
+```bash
+ros2 run roverrobotics_navigation save_map.sh ~/maps/my_map
+```
 
-Valid names are ``mini, miti, max, mega, pro, flipper, pro_2wd, zero``. The outlines are in ``config/navigation/robot_footprints.yaml``; enlarge yours if the robot carries something that sticks out. The inflation radius of both costmaps grows with the outline. Without ``robot``, the footprint in ``nav2_params.yaml`` is used.
+This writes four files. Keep them together:
 
-Note, I omit any extensions when specifying the map and just use the name of the map. This way slam toolbox localization loads the map using all files specified above.
+| File | Used for |
+| --- | --- |
+| ``my_map.posegraph``, ``my_map.data`` | Navigation: SLAM Toolbox finds the robot in this map |
+| ``my_map.pgm``, ``my_map.yaml`` | A picture of the map, for people and other tools |
+
+Stop SLAM with Ctrl+C before you navigate. Both publish ``map`` -> ``odom``, so they can't run together.
+
+## Navigate in a saved map
+
+With the robot running, start navigation. Give the map without an extension:
+
+```bash
+ros2 launch roverrobotics_navigation navigation.launch.py robot:=<robot> map_file_name:=$HOME/maps/my_map
+```
+
+Open RViz, then set a goal with the **2D Goal Pose** button:
+
+```bash
+rviz2 -d $(ros2 pkg prefix --share roverrobotics_navigation)/rviz/nav2_default_view.rviz
+```
+
+| Argument | Default | What it does |
+| --- | --- | --- |
+| ``robot`` | none | Plans with this robot's outline: ``mini, miti, max, mega, pro, flipper, pro_2wd, zero`` |
+| ``map_file_name`` | none | Path to the saved map, without an extension |
+| ``slam`` | ``False`` | ``True`` builds a new map while navigating, instead of using a saved one |
+| ``use_sim_time`` | ``false`` | ``true`` in simulation |
+| ``params_file`` | ``config/nav2_params.yaml`` | Your own Nav2 settings |
+
+The outlines are in ``config/robot_footprints.yaml``; enlarge yours if the robot carries something that sticks out. The inflation radius of both costmaps grows with the outline. Without ``robot``, the footprint in ``nav2_params.yaml`` is used.
+
+## Transforms
 
 These tools require the following transformations:
 ```

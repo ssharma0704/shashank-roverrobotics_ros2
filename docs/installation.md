@@ -39,3 +39,11 @@ colcon build
 source install/setup.sh
 
 ```
+
+### Without navigation
+
+Nav2 and SLAM Toolbox are large. If the robot does not navigate on its own, leave the ``roverrobotics_navigation`` package out before you install the dependencies and build:
+
+```
+touch src/<this_repository>/roverrobotics_navigation/COLCON_IGNORE
+```
