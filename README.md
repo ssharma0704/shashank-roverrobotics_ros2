@@ -174,7 +174,8 @@ The Mini 2WD and the MITI 65 are not supported on Lyrical. Their models, configs
 
 Known issues:
 
-- **Nav2 footprint:** ``nav2_params.yaml`` has one footprint, 0.55 x 0.46 m, for every robot. Set ``footprint`` in both costmaps to your robot's size before navigating with a larger one.
+- **Nav2 footprint:** without ``robot:=<name>``, ``navigation_launch.py`` uses one 0.55 x 0.46 m footprint for every robot. Pass your robot's name, see [Navigation2 and Slam Toolbox](#navigation2-and-slam-toolbox). The outlines come from the 3D models and have not been checked against real robots.
+- **Nav2 while mapping:** with ``slam:=True`` a MEGA sometimes gave up on a detour through space it had not mapped yet (``Path extraction exhausted`` in the log). Send the goal again, or navigate in a saved map.
 - **Rover Land:** the simulator publishes ``odom`` -> ``base_link`` itself, on top of the filter's. Turn that off in the simulator when you run SLAM or Nav2 against it.
 
 
@@ -1578,6 +1579,12 @@ my_map.data
 To properly launch nav2, I would run:
 
 ``ros2 launch roverrobotics_driver navigation_launch.py map_file_name:=/path/to/map/my_map``
+
+Add ``robot:=<name>`` so Nav2 plans with your robot's size:
+
+``ros2 launch roverrobotics_driver navigation_launch.py robot:=mega map_file_name:=/path/to/map/my_map``
+
+Valid names are ``mini, miti, max, mega, pro, flipper, pro_2wd, zero``. The outlines are in ``config/robot_footprints.yaml``; enlarge yours if the robot carries something that sticks out. The inflation radius of both costmaps grows with the outline. Without ``robot``, the footprint in ``nav2_params.yaml`` is used.
 
 Note, I omit any extensions when specifying the map and just use the name of the map. This way slam toolbox localization loads the map using all files specified above.
 
