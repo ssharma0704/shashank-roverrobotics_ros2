@@ -21,7 +21,7 @@ def generate_launch_description():
 
     default_ekf = os.path.join(
         get_package_share_directory('roverrobotics_driver'),
-        'config', 'localization_ekf.yaml')
+        'config', 'navigation', 'localization_ekf.yaml')
 
     declare_ekf_params = DeclareLaunchArgument(
         'ekf_params_file', default_value=default_ekf,

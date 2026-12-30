@@ -63,3 +63,8 @@ roverrobotics_driver:
     estop_reset_topic: "/soft_estop/reset"       # Bool true = release (PS4/PS5 Circle)
     estop_status_topic: "/soft_estop/status"     # latched Bool, true while stopped
     estop_state: false                           # true = start up already stopped
+
+# PS4/PS5 pad limits for miti_teleop.launch.py
+joy_manager:
+  ros__parameters:
+    start_ang_throttle: 1.25    # full stick = 1.25 x 2.5 rad/s: slower spins stick-slip and hop on the MITI

@@ -62,11 +62,11 @@ def generate_launch_description():
         DeclareLaunchArgument('use_composition', default_value='False', description='Use component container for Nav2'),
         DeclareLaunchArgument('slam', default_value='False',description='True: map with slam_toolbox. False: localize in map_file_name'),
         DeclareLaunchArgument('params_file',
-                              default_value=os.path.join(rover_dir, 'config', 'nav2_params.yaml'),
+                              default_value=os.path.join(rover_dir, 'config', 'navigation', 'nav2_params.yaml'),
                               description='Nav2 parameters YAML'),
         # EKF params
         DeclareLaunchArgument('ekf_params_file',
-                              default_value=os.path.join(rover_dir, 'config', 'localization_ekf.yaml'),
+                              default_value=os.path.join(rover_dir, 'config', 'navigation', 'localization_ekf.yaml'),
                               description='robot_localization EKF params'),
         # Mapping params (your existing async SLAM launch will use this)
         DeclareLaunchArgument('slam_params_file',
@@ -98,7 +98,7 @@ def generate_launch_description():
 
     # --- Always include EKF (world_frame kept at odom; SLAM/Loc publishes map->odom)
     robot_localizer_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(rover_dir, 'launch', 'robot_localizer.launch.py')),
+        PythonLaunchDescriptionSource(os.path.join(rover_dir, 'launch', 'navigation', 'robot_localizer.launch.py')),
         launch_arguments={
             'use_sim_time': use_sim_time,
             'ekf_params_file': ekf_params_file,
@@ -160,7 +160,7 @@ def generate_launch_description():
 
     # --- Core Nav2 stack (planner/controller/BT navigator/etc.)
     nav2_backend = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(rover_dir, 'launch', 'nav2_backend.py')),
+        PythonLaunchDescriptionSource(os.path.join(rover_dir, 'launch', 'navigation', 'nav2_backend.py')),
         launch_arguments={
             'use_sim_time': use_sim_time,
             'autostart': autostart,
