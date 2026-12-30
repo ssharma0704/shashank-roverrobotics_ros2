@@ -8,6 +8,11 @@ install(DIRECTORY
   scripts/modules
   DESTINATION lib/${PROJECT_NAME})
 
+install(DIRECTORY
+  config
+  launch
+  DESTINATION share/${PROJECT_NAME})
+
 install(PROGRAMS
   scripts/joys_manager.py
   DESTINATION lib/${PROJECT_NAME})

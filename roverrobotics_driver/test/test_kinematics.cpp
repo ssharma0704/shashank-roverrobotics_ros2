@@ -9,7 +9,7 @@
 #include "control.hpp"
 
 #ifndef CONFIG_DIR
-#error "CONFIG_DIR must point at roverrobotics_driver/config"
+#error "CONFIG_DIR must point at roverrobotics_bringup/config/robots"
 #endif
 
 namespace {
